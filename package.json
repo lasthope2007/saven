@@ -1,0 +1,47 @@
+{
+  "name": "saven",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "prisma generate && next build --webpack",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "e2e": "playwright test",
+    "seed": "tsx prisma/seed.ts",
+    "bootstrap": "tsx prisma/bootstrap.ts",
+    "postinstall": "prisma generate",
+    "format": "prettier --write app components lib prisma/*.ts tests"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "@prisma/client": "6.19.3",
+    "better-auth": "1.7.31",
+    "@better-auth/prisma-adapter": "1.7.31",
+    "lucide-react": "latest",
+    "@fontsource-variable/vazirmatn": "latest",
+    "zod": "^4",
+    "react-markdown": "^10",
+    "sharp": "^0.34",
+    "csv-parse": "^6",
+    "dotenv": "^17"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "~5.9.3",
+    "prisma": "6.19.3",
+    "eslint": "^9",
+    "eslint-config-next": "16.5.3",
+    "prettier": "^3",
+    "tailwindcss": "^4",
+    "@tailwindcss/postcss": "^4",
+    "tsx": "^4",
+    "@playwright/test": "^1.58.0"
+  }
+}
