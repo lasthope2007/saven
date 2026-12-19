@@ -59,3 +59,9 @@ Files include app/style.css, app/planner.css, components/search.tsx, tests/journ
 PARTIALLY FIXED scale. On 16 published QA products, JSON serialization of planner database rows measured 7,892 bytes before projection vs 4,086 after. This is a field projection comparison, not latency or wire traffic. Planner offers 12 results per category plus explicit selections. Public collections page by 24, price selectors search 50 results, Studio lists page and retain current pick references. No personalized cache or speculative indexes. TypeScript, lint after correcting pagination state, 15 unit tests and Chrome visitor journey passed. Measure database execution plans, Advisor candidate scans, reference lists, FX history and connection headroom at deployment scale.
 
 Files include app/[section]/page.tsx, app/api/search/route.ts, app/products/page.tsx, components/ui.tsx, app/studio/page.tsx, components/editors.tsx, app/prices/page.tsx, lib/catalog.ts, components/planner.tsx, components/planner-page.tsx, lib/pages.ts, tests/pages.test.ts. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.
+
+## 11 · Rank budget matches and compare typed product specifications
+
+FIXED P2-01/02 at code level. Budget, profile and essential text filter first. Within-category ranking uses a disclosed 65% relative specification and 35% remaining-budget heuristic. Optional double weight for one criterion. Unknowns are explicit and do not score. Decimal GB/TB and g/kg normalization, typed differences and min/max catalog matching tested. Very diverse fields above 500 distinct values request a text filter. Seventeen tests passed after correcting typed Set inference. QA queries returned a match for 16 GB and none for 9999.
+
+Files include lib/metrics.ts, tests/metrics.test.ts, lib/rules.ts, components/planner.tsx, app/[section]/page.tsx, app/products/page.tsx, tests/journey.spec.ts. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.

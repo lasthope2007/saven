@@ -107,6 +107,13 @@ test("visitor searches, compares, builds and views mobile pages", async ({
   await page.goto("/products?category=laptop&spec=ram&value=16&sort=low");
   await expect(page.locator(".card").first()).toContainText("Lenovo");
   await page.goto(
+    "/products?category=laptop&spec=ram&value=16&operator=min&sort=low",
+  );
+  await expect(page.locator(".card").first()).toContainText("Lenovo");
+  await page.goto("/products?category=laptop&spec=ram&value=9999&operator=min");
+  await expect(page.locator("main h1")).toBeVisible();
+  await expect(page.locator(".card")).toHaveCount(0);
+  await page.goto(
     "/advisor?category=laptop&profile=" +
       encodeURIComponent("برنامه‌نویسی") +
       "&budget=60000000&need=16",

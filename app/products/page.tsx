@@ -4,6 +4,7 @@ import { db, param, visible, type Query } from "@/lib/db";
 import { searchOther, specLabels, normalizeQuery } from "@/lib/catalog";
 import {
   Cards,
+  Empty,
   context,
   Page,
   Demo,
@@ -12,6 +13,7 @@ import {
   Story,
 } from "@/components/ui";
 import { SearchBox } from "@/components/search";
+import { numberSpec } from "@/lib/metrics";
 export async function generateMetadata({
   searchParams,
 }: {
@@ -65,8 +67,42 @@ export default async function Catalog({
     };
   if (brand) where.brandId = brand;
   const fields = specLabels(selected?.fields || {});
-  if (Object.hasOwn(fields, spec) && param(s.value))
-    where.specs = { path: [spec], string_contains: param(s.value) };
+  const operator = param(s.operator);
+  if (Object.hasOwn(fields, spec) && param(s.value)) {
+    if (operator === "min" || operator === "max") {
+      const threshold = numberSpec(spec, param(s.value));
+      if (threshold === null)
+        return (
+          <Page title="فیلتر عددی">
+            <Empty>برای این ویژگی مقدار عددی با واحد معتبر وارد کنید.</Empty>
+            <Link href={"/products?category=" + category}>بازگشت به دسته</Link>
+          </Page>
+        );
+      const distinct = await db.$queryRaw<
+        { value: string }[]
+      >`SELECT DISTINCT specs->>${spec}::text AS value FROM "Product" WHERE "categoryId"=${category} AND status IN ('PUBLISHED','INCOMPLETE','UNAVAILABLE') AND specs ? ${spec}::text LIMIT 501`;
+      if (distinct.length > 500)
+        return (
+          <Page title="فیلتر عددی">
+            <Empty>تنوع مقادیر بالاست. از فیلتر متنی استفاده کنید.</Empty>
+            <Link href={"/products?category=" + category}>بازگشت به دسته</Link>
+          </Page>
+        );
+      const matches = distinct.filter(({ value }) => {
+        const n = numberSpec(spec, value);
+        return (
+          n !== null && (operator === "min" ? n >= threshold : n <= threshold)
+        );
+      });
+      if (!matches.length) where.slug = { in: [] };
+      else
+        where.AND = {
+          OR: matches.map(({ value }) => ({
+            specs: { path: [spec], equals: value },
+          })),
+        };
+    } else where.specs = { path: [spec], string_contains: param(s.value) };
+  }
   const min = param(s.min),
     max = param(s.max);
   if (
@@ -172,6 +208,14 @@ export default async function Catalog({
             <label>
               مقدار
               <input name="value" defaultValue={param(s.value)} />
+            </label>
+            <label>
+              نوع فیلتر
+              <select name="operator" defaultValue={operator}>
+                <option value="">شامل متن</option>
+                <option value="min">حداقل عددی</option>
+                <option value="max">حداکثر عددی</option>
+              </select>
             </label>
           </>
         )}

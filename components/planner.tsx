@@ -15,6 +15,7 @@ import {
   type Specs,
 } from "@/lib/rules";
 import { price, totals } from "@/lib/money";
+import { comparison } from "@/lib/metrics";
 import { saveSet } from "@/lib/actions";
 type Props = {
   search: string;
@@ -80,7 +81,7 @@ export function Planner({
   const rows = Object.entries(category?.fields || {})
     .map(([k, label]) => {
       const values = parts.map((p) => p.specs[k]);
-      return { k, label, values, diff: new Set(values).size > 1 };
+      return { k, label, values, ...comparison(k, values) };
     })
     .sort((a, b) => Number(b.diff) - Number(a.diff));
   const tile = (p: Part) => (
@@ -313,7 +314,16 @@ export function Planner({
                     key={r.k}
                     className={"spec " + (r.diff ? "different" : "")}
                   >
-                    <h3>{r.label}</h3>
+                    <h3>
+                      {r.label}
+                      {r.gap && (
+                        <>
+                          {" "}
+                          · اختلاف مقادیر ثبت‌شده <bdi>{r.gap}</bdi>
+                        </>
+                      )}
+                      {r.unknown && " · داده ناقص"}
+                    </h3>
                     <div
                       className="comparison"
                       style={{ "--n": parts.length } as React.CSSProperties}

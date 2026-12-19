@@ -24,6 +24,7 @@ import { match, profiles, recommend, evaluateBuild } from "@/lib/rules";
 import { part } from "@/lib/catalog";
 import { personal } from "@/lib/actions";
 import { pageWindow } from "@/lib/pages";
+import { rank, metricLabels } from "@/lib/metrics";
 const titles: Record<string, string> = {
   builds: "سیستم‌های آماده",
   picks: "پیشنهادهای روز",
@@ -264,6 +265,9 @@ export default async function Section({ params, searchParams }: Props) {
       data.rate,
       need,
     );
+    const priority = param(q.priority);
+    const ranked = rank(found, budget, data.rate, priority);
+    const bySlug = new Map(products.map((p) => [p.slug, p]));
     const fits = sets.filter(
       (s) =>
         category === "build" &&
@@ -318,6 +322,17 @@ export default async function Section({ params, searchParams }: Props) {
             ویژگی ضروری (اختیاری)
             <input name="need" defaultValue={need} placeholder="مثلاً 16 GB" />
           </label>
+          <label>
+            اولویت مقایسه محصول
+            <select name="priority" defaultValue={priority}>
+              <option value="">وزن برابر</option>
+              {Object.entries(metricLabels).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
           <button className="primary">پیدا کردن پیشنهادها</button>
         </form>
         {budget > 0n &&
@@ -331,14 +346,24 @@ export default async function Section({ params, searchParams }: Props) {
                 این گزینه‌ها در بودجه شما هستند و کاربری «{profile}» برای آن‌ها
                 ثبت شده است.{" "}
                 {need && "ویژگی «" + need + "» هم در اطلاعات آن‌ها آمده است."}{" "}
-                محصولات از ارزان‌ترین مرتب شده‌اند.
+                {category === "build"
+                  ? "فقط سیستم‌های کامل با بررسی‌های سازگاری موفق نمایش داده می‌شوند."
+                  : "برای دسته‌های دارای معیار عددی، ۶۵٪ امتیاز از نسبت مشخصات ثبت‌شده به بیشترین مقدار میان گزینه‌ها و ۳۵٪ از سهم باقی‌مانده بودجه است. معیار اولویت‌دار در صورت وجود در دسته، وزن دوبرابر دارد. اطلاعات نامشخص امتیاز نمی‌گیرد. این رتبه‌بندی آزمون عملکرد نیست."}
               </p>
               <div className="gridcards">
-                {products
-                  .filter((p) => found.some((f) => f.slug === p.slug))
+                {ranked
                   .slice(0, 12)
-                  .map((p) => (
-                    <Card p={p} data={data} key={p.slug} />
+                  .map(({ p, known, total, remaining, labels }) => (
+                    <div key={p.slug}>
+                      <Card p={bySlug.get(p.slug)!} data={data} />
+                      <p>
+                        {total
+                          ? "معیارهای ثبت‌شده " + fa(known) + " از " + fa(total)
+                          : "بدون معیار عددی · مقایسه بودجه"}
+                      </p>
+                      <small>{labels.join(" · ")}</small>
+                      <p>باقی‌مانده بودجه {fa(remaining)} تومان</p>
+                    </div>
                   ))}
               </div>
               {fits.map((s) => (

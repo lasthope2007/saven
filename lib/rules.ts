@@ -183,18 +183,16 @@ export function recommend(
   rate: string,
   requirement: string,
 ) {
-  return parts
-    .filter(
-      (p) =>
-        p.usd &&
-        rate &&
-        p.specs.usage
-          ?.split(",")
-          .map((v) => v.trim())
-          .includes(profile) &&
-        match(Object.values(p.specs).join(" "), requirement) &&
-        toman(p.usd, rate) <= budget,
-    )
-    .sort((a, b) => Number(a.usd) - Number(b.usd));
+  return parts.filter(
+    (p) =>
+      p.usd &&
+      rate &&
+      p.specs.usage
+        ?.split(",")
+        .map((v) => v.trim())
+        .includes(profile) &&
+      match(Object.values(p.specs).join(" "), requirement) &&
+      toman(p.usd, rate) <= budget,
+  );
 }
 import { toman } from "./money";
