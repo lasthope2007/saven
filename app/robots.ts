@@ -1,7 +1,7 @@
-import { site, db } from "@/lib/db";
+import { site, preventIndexing } from "@/lib/db";
 export const dynamic = "force-dynamic";
 export default async function robots() {
-  const demo = await db.setting.findUnique({ where: { key: "demo" } });
+  const demo = await preventIndexing();
   return {
     rules: {
       userAgent: "*",

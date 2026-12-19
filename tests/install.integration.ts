@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
-import { db } from "../lib/db";
+import { db, assertCleanCatalog } from "../lib/db";
 import { categories } from "../lib/categories";
 
 async function run() {
@@ -31,6 +31,7 @@ async function run() {
   assert.equal(await db.category.count(), categories.length);
   assert.equal(await db.product.count(), 0);
   assert.equal(await db.exchangeRate.count(), 0);
+  await assertCleanCatalog();
   await db.user.create({ data: { id, email, name: "Install QA" } });
   assert.throws(() => runScript("bootstrap"));
   assert.equal(

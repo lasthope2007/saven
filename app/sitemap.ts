@@ -1,7 +1,7 @@
-import { site, db, visible } from "@/lib/db";
+import { site, db, visible, preventIndexing } from "@/lib/db";
 export const dynamic = "force-dynamic";
 export default async function sitemap() {
-  if (await db.setting.findUnique({ where: { key: "demo" } })) return [];
+  if (await preventIndexing()) return [];
   const products = await db.product.findMany({
     where: { ...visible, demo: false },
     select: { slug: true, updatedAt: true },

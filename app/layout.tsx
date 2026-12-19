@@ -5,7 +5,7 @@ import "./style.css";
 import "./planner.css";
 import { Header } from "@/components/header";
 import { current } from "@/lib/auth";
-import { db, site } from "@/lib/db";
+import { db, site, preventIndexing } from "@/lib/db";
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const description =
@@ -23,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
       images: ["/hero.webp"],
     },
     twitter: { card: "summary_large_image" },
-    robots: (await db.setting.findUnique({ where: { key: "demo" } }))
+    robots: (await preventIndexing())
       ? { index: false, follow: false }
       : undefined,
   };

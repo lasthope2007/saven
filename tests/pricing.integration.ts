@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { strict as assert } from "node:assert";
-import { db } from "../lib/db";
+import { db, assertCleanCatalog, demoMode, preventIndexing } from "../lib/db";
 import { applyPrices, changePrices } from "../lib/pricing";
 import { toman } from "../lib/money";
 import { priceHistory } from "../lib/history";
@@ -15,6 +15,9 @@ async function main() {
   )
     throw Error("Requires seeded QA database");
   const id = randomUUID();
+  await assert.rejects(assertCleanCatalog(), /Demo data/);
+  assert.equal(await demoMode(), true);
+  assert.equal(await preventIndexing(), true);
   await db.user.create({
     data: {
       id,

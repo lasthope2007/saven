@@ -4,7 +4,14 @@ import { ArrowLeft, Heart } from "lucide-react";
 import type { Product, Selection, Article } from "@prisma/client";
 import { date, price, totals } from "@/lib/money";
 import { saveProduct } from "@/lib/actions";
-import { db, setItems, publicSet, visible } from "@/lib/db";
+import {
+  db,
+  setItems,
+  publicSet,
+  visible,
+  published,
+  demoMode,
+} from "@/lib/db";
 import { current } from "@/lib/auth";
 export function Title({
   children,
@@ -100,7 +107,7 @@ export async function context() {
           select: { productId: true },
         })
       : [],
-    db.setting.findUnique({ where: { key: "demo" } }),
+    demoMode(),
     db.setting.findUnique({ where: { key: "currency" } }),
   ]);
   return {
@@ -244,8 +251,8 @@ export async function Editorial({ data }: { data: Context }) {
       take: 2,
     }),
     db.category.findMany({
-      where: { products: { some: { status: "PUBLISHED" } } },
-      include: { products: { where: { status: "PUBLISHED" }, take: 2 } },
+      where: { products: { some: published } },
+      include: { products: { where: published, take: 2 } },
       take: 30,
     }),
     db.listing.findMany({ where: { status: "APPROVED" }, take: 2 }),

@@ -11,3 +11,9 @@ Files include lib/pricing.ts, tests/pricing.integration.ts. TypeScript, ESLint a
 PARTIALLY FIXED P0-01. Nine tests passed including configuration rejection and origin checks. Deployment secret separation, Google consent and Resend delivery remain BLOCKED.
 
 Files include .env.example, README.md, docs/production-hardening/PRODUCTION-ENVIRONMENT.md, lib/environment.ts, lib/db.ts, tests/environment.test.ts, next.config.ts. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.
+
+## 3 · Separate local fixtures from hosted releases
+
+FIXED local demo controls. Startup checks demo markers, products and activity. Shared publication predicates exclude demo records on hosted sites. Preview and local indexing are disabled. npm run release:check requires a real priced catalog and verified admin. VERIFIED local seeded rejection and fresh install with two migrations, category replay and one-time bootstrap. Hosted P0-02/03 remain BLOCKED.
+
+Files include lib/db.ts, prisma/release.ts, instrumentation.ts, prisma/seed.ts, components/ui.tsx, app/layout.tsx, app/robots.ts, app/sitemap.ts, tests/install.integration.ts, tests/pricing.integration.ts, package.json. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.

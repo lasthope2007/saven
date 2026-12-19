@@ -1,5 +1,5 @@
 import "dotenv/config";
-import { db } from "../lib/db";
+import { db, hosted } from "../lib/db";
 import { profiles, type Specs } from "../lib/rules";
 import { categories } from "../lib/categories";
 const [game, code, , design, general] = profiles;
@@ -175,6 +175,8 @@ const slug = (i: number) =>
   rows[i][2].toLowerCase().replace(/[^a-z0-9]+/g, "-");
 async function run() {
   if (
+    hosted ||
+    process.env.NODE_ENV === "production" ||
     process.env.ALLOW_LOCAL_SEED !== "yes" ||
     !["localhost", "127.0.0.1"].includes(
       new URL(process.env.DATABASE_URL!).hostname,
