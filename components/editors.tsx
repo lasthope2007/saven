@@ -1,0 +1,409 @@
+import type { ReactNode } from "react";
+import { administer } from "@/lib/studio";
+import { db, setItems } from "@/lib/db";
+import { profiles } from "@/lib/rules";
+export function Input({
+  name,
+  label,
+  value = "",
+  long = false,
+  optional = false,
+}: {
+  name: string;
+  label: string;
+  value?: string | null;
+  long?: boolean;
+  optional?: boolean;
+}) {
+  return (
+    <label>
+      {label}
+      {long ? (
+        <textarea
+          dir="auto"
+          name={name}
+          defaultValue={value || ""}
+          required={!optional}
+        />
+      ) : (
+        <input
+          name={name}
+          defaultValue={value || ""}
+          dir="auto"
+          required={!optional}
+        />
+      )}
+    </label>
+  );
+}
+type Opt = { id: string; name: string };
+export function Select({
+  name,
+  label,
+  options,
+  value,
+  optional,
+}: {
+  name: string;
+  label: string;
+  options: Opt[];
+  value?: string | null;
+  optional?: boolean;
+}) {
+  return (
+    <label>
+      {label}
+      <select name={name} defaultValue={value || ""} required={!optional}>
+        <option value="">انتخاب کنید</option>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+export function Edit({
+  op,
+  id,
+  children,
+  confirm = false,
+}: {
+  op: string;
+  id?: string;
+  children: ReactNode;
+  confirm?: boolean;
+}) {
+  return (
+    <form action={administer}>
+      <input type="hidden" name="op" value={op} />
+      <input type="hidden" name="id" value={id || ""} />
+      {children}
+      {confirm && (
+        <label>
+          <input name="confirm" required type="checkbox" /> تغییرات را تأیید
+          می‌کنم
+        </label>
+      )}
+      <button className="primary">ثبت تغییرات</button>
+    </form>
+  );
+}
+function Status({
+  value = "DRAFT",
+  product = false,
+}: {
+  value?: string;
+  product?: boolean;
+}) {
+  return (
+    <Select
+      name="status"
+      value={value}
+      label="وضعیت"
+      options={[
+        { id: "DRAFT", name: "پیش‌نویس" },
+        { id: "PUBLISHED", name: "منتشرشده" },
+        { id: "ARCHIVED", name: "بایگانی" },
+        ...(product
+          ? [
+              { id: "INCOMPLETE", name: "ناقص" },
+              { id: "UNAVAILABLE", name: "ناموجود" },
+            ]
+          : []),
+      ]}
+    />
+  );
+}
+function Slug({ value }: { value?: string }) {
+  return (
+    <label>
+      شناسه لاتین ثابت
+      <input
+        name="slug"
+        dir="ltr"
+        readOnly={!!value}
+        required
+        defaultValue={value}
+        pattern="[a-z0-9][a-z0-9\-]{0,89}"
+      />
+    </label>
+  );
+}
+function FileInput() {
+  return (
+    <>
+      <label>
+        تصویر (PNG، JPEG یا WebP تا ۳ مگابایت)
+        <input
+          type="file"
+          name="file"
+          accept="image/png,image/jpeg,image/webp"
+        />
+      </label>
+      <label>
+        <input type="checkbox" name="clear" /> پاک کردن تصاویر قبلی
+      </label>
+    </>
+  );
+}
+export async function Editor({ op, id }: { op: string; id: string }) {
+  const cats = await db.category.findMany({ orderBy: { name: "asc" } });
+  const options = cats.map((c) => ({ name: c.name, id: c.slug }));
+  const brands = await db.brand.findMany({ orderBy: { name: "asc" } });
+  const p =
+    op === "products" && id
+      ? await db.product.findUnique({ where: { slug: id } })
+      : null;
+  const c = cats.find((c) => c.slug === id);
+  const a =
+    op === "articles" && id
+      ? await db.article.findUnique({
+          where: { slug: id },
+          include: { products: true },
+        })
+      : null;
+  const builds = await db.selection.findMany({
+    where: { ownerId: null, kind: "BUILD" },
+    include: setItems,
+  });
+  const b = builds.find((b) => b.id === id);
+  const pick =
+    op === "picks" && id ? await db.pick.findUnique({ where: { id } }) : null;
+  const products = await db.product.findMany({
+    select: { slug: true, name: true, status: true },
+    orderBy: { name: "asc" },
+  });
+  const items =
+    op === "brands"
+      ? brands
+      : op === "categories"
+        ? options
+        : op === "articles"
+          ? (await db.article.findMany()).map((a) => ({
+              id: a.slug,
+              name: a.title + " · " + a.status,
+            }))
+          : op === "picks"
+            ? (await db.pick.findMany()).map((p) => ({
+                id: p.id,
+                name: p.title + " · " + p.status,
+              }))
+            : op === "builds"
+              ? builds.map((b) => ({
+                  id: b.id,
+                  name: b.title + " · " + b.status,
+                }))
+              : products.map((p) => ({
+                  id: p.slug,
+                  name: p.name + " · " + p.status,
+                }));
+  return (
+    <div className="split">
+      <div className="panel">
+        <h2>{id ? "ویرایش" : "افزودن"}</h2>
+        <Edit key={op + id} op={op} id={id} confirm={!!id}>
+          {["categories", "products", "articles"].includes(op) && (
+            <Slug value={id} />
+          )}
+          {op === "brands" && (
+            <Input
+              name="name"
+              label="نام برند"
+              value={brands.find((b) => b.id === id)?.name}
+            />
+          )}
+          {op === "categories" && (
+            <>
+              <Input name="name" label="نام دسته" value={c?.name} />
+              <Select
+                name="parentId"
+                label="دسته مادر"
+                options={options.filter((o) => o.id !== id)}
+                value={c?.parentId}
+                optional
+              />
+              <Input
+                name="fields"
+                label="کلید و عنوان ویژگی‌ها در قالب JSON"
+                long
+                value={JSON.stringify(
+                  c?.fields || { usage: "کاربری" },
+                  null,
+                  2,
+                )}
+              />
+            </>
+          )}
+          {op === "products" && (
+            <>
+              <Input name="name" label="نام محصول" value={p?.name} />
+              <Input name="model" label="مدل" value={p?.model} />
+              <Select
+                label="برند"
+                name="brandId"
+                options={brands}
+                value={p?.brandId}
+              />
+              <Select
+                label="دسته"
+                name="categoryId"
+                options={options}
+                value={p?.categoryId}
+              />
+              <Input label="خلاصه" name="summary" value={p?.summary} />
+              <Input
+                name="body"
+                long
+                label="شرح محصول"
+                value={p?.body}
+                optional
+              />
+              <details>
+                <summary>کلیدهای مجاز هر دسته</summary>
+                {cats.map((c) => (
+                  <p key={c.slug}>
+                    {c.name} · <bdi>{JSON.stringify(c.fields)}</bdi>
+                  </p>
+                ))}
+              </details>
+              <Input
+                name="specs"
+                long
+                label="ویژگی‌ها در قالب JSON با مقادیر متنی"
+                value={JSON.stringify(p?.specs || {}, null, 2)}
+              />
+              <small>قیمت دلاری را در زبانه قیمت‌ها ثبت کنید.</small>
+            </>
+          )}
+          {["articles", "builds", "picks"].includes(op) && (
+            <Input
+              name="title"
+              label="عنوان"
+              value={a?.title || b?.title || pick?.title}
+            />
+          )}
+          {op === "articles" && (
+            <>
+              <Input name="category" label="نوع مقاله" value={a?.category} />
+              <Input
+                name="tags"
+                label="برچسب‌ها با ویرگول انگلیسی"
+                value={a?.tags.join(",")}
+                optional
+              />
+              <Input
+                name="body"
+                label="متن مقاله با Markdown"
+                value={a?.body}
+                long
+              />
+            </>
+          )}
+          {["articles", "products"].includes(op) && (
+            <>
+              <Input
+                name="seo"
+                label="توضیحات جستجو"
+                value={a?.seo || p?.seo}
+                optional
+              />
+              <FileInput />
+            </>
+          )}
+          {op === "builds" && (
+            <>
+              <Select
+                name="profile"
+                label="کاربری"
+                options={profiles.map((v) => ({ id: v, name: v }))}
+                value={b?.profile}
+              />
+              <Input
+                long
+                name="notes"
+                label="بودجه، مزایا، محدودیت‌ها، ارزش و جایگزین‌ها"
+                value={b?.notes}
+              />
+            </>
+          )}
+          {["builds", "articles"].includes(op) && (
+            <>
+              <Input
+                name="products"
+                label="شناسه محصولات با ویرگول انگلیسی"
+                value={
+                  a?.products.map((p) => p.slug).join(",") ||
+                  b?.items.map((i) => i.productId).join(",")
+                }
+                optional={op === "articles"}
+              />
+              <details>
+                <summary>فهرست شناسه‌ها</summary>
+                {products.map((p) => (
+                  <p key={p.slug}>
+                    {p.name} · {p.slug}
+                  </p>
+                ))}
+              </details>
+            </>
+          )}
+          {op === "picks" && (
+            <>
+              <p>فقط یکی از محصول یا سیستم را انتخاب کنید.</p>
+              <Select
+                optional
+                name="productId"
+                label="محصول"
+                options={products.map((p) => ({ id: p.slug, name: p.name }))}
+                value={pick?.productId}
+              />
+              <Select
+                optional
+                name="buildId"
+                label="سیستم"
+                options={builds.map((b) => ({ id: b.id, name: b.title }))}
+                value={pick?.buildId}
+              />
+              <Input name="audience" label="مخاطب" value={pick?.audience} />
+              <Input name="budget" label="بودجه" value={pick?.budget} />
+              <Input
+                long
+                name="reason"
+                label="مزایا و دلیل انتخاب"
+                value={pick?.reason}
+              />
+              <Input name="limits" label="محدودیت‌ها" value={pick?.limits} />
+              <Input
+                name="alternatives"
+                label="جایگزین‌ها"
+                value={pick?.alternatives}
+              />
+            </>
+          )}
+          {!["brands", "categories"].includes(op) && (
+            <Status
+              product={op === "products"}
+              value={p?.status || a?.status || b?.status || pick?.status}
+            />
+          )}
+        </Edit>
+      </div>
+      <div className="panel">
+        <a className="primary" href={"/studio?tab=" + op}>
+          افزودن مورد جدید
+        </a>
+        {items.map((i) => (
+          <a
+            className="row panel"
+            key={i.id}
+            href={"/studio?tab=" + op + "&id=" + i.id}
+          >
+            {i.name}
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}

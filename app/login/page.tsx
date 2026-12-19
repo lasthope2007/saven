@@ -1,0 +1,34 @@
+import { Login } from "@/components/login";
+import { Page } from "@/components/ui";
+import { mail, google } from "@/lib/auth";
+import { param, site, type Query } from "@/lib/db";
+export const metadata = { title: "ورود و ثبت‌نام", robots: { index: false } };
+export default async function SignIn({
+  searchParams,
+}: {
+  searchParams: Query;
+}) {
+  const q = await searchParams,
+    local =
+      process.env.NODE_ENV === "development" &&
+      process.env.LOCAL_MAIL === "yes" &&
+      new URL(site).hostname === "localhost" &&
+      !mail;
+  return (
+    <Page title="حساب ساون">
+      <Login
+        google={google}
+        email={mail || local}
+        token={param(q.token)}
+        forgot={q.mode === "forgot"}
+      />
+      {local && (
+        <p className="narrow">
+          حالت توسعه محلی فعال است. پیوند تأیید و بازیابی در فایل محلی توسعه
+          ذخیره می‌شود.
+        </p>
+      )}
+      {q.error && <p>اعتبار پیوند یا ورود را بررسی کنید.</p>}
+    </Page>
+  );
+}

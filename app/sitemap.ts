@@ -1,0 +1,39 @@
+import { site, db, visible } from "@/lib/db";
+export const dynamic = "force-dynamic";
+export default async function sitemap() {
+  if (await db.setting.findUnique({ where: { key: "demo" } })) return [];
+  const products = await db.product.findMany({
+    where: { ...visible, demo: false },
+    select: { slug: true, updatedAt: true },
+  });
+  const articles = await db.article.findMany({
+    where: { status: "PUBLISHED" },
+    select: { slug: true, updatedAt: true },
+  });
+  return [
+    ...[
+      "",
+      "products",
+      "advisor",
+      "compare",
+      "builder",
+      "builds",
+      "community",
+      "articles",
+      "picks",
+      "prices",
+      "about",
+      "contact",
+      "privacy",
+      "terms",
+    ].map((v) => ({ url: site + "/" + v })),
+    ...products.map((p) => ({
+      url: site + "/products/" + p.slug,
+      lastModified: p.updatedAt,
+    })),
+    ...articles.map((a) => ({
+      url: site + "/articles/" + a.slug,
+      lastModified: a.updatedAt,
+    })),
+  ];
+}

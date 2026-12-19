@@ -1,0 +1,296 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import {
+  db,
+  param,
+  publicPick,
+  publicSet,
+  setItems,
+  type Query,
+} from "@/lib/db";
+import {
+  Title,
+  Page,
+  Demo,
+  context,
+  Empty,
+  Card,
+  BuildCard,
+  Story,
+  Art,
+} from "@/components/ui";
+import { date, fa, toman } from "@/lib/money";
+import { match, profiles, recommend } from "@/lib/rules";
+import { part } from "@/lib/catalog";
+import { personal } from "@/lib/actions";
+const titles: Record<string, string> = {
+  builds: "سیستم‌های آماده",
+  picks: "پیشنهادهای روز",
+  articles: "تحلیل و بررسی",
+  advisor: "دستیار انتخاب",
+  community: "سیستم‌های کاربران",
+  about: "درباره ساون",
+  terms: "شرایط استفاده",
+  privacy: "حریم خصوصی",
+  contact: "تماس با ساون",
+};
+type Props = { params: Promise<{ section: string }>; searchParams: Query };
+export async function generateMetadata({ params }: Props) {
+  const { section } = await params;
+  return { title: titles[section], alternates: { canonical: "/" + section } };
+}
+export default async function Section({ params, searchParams }: Props) {
+  const { section } = await params;
+  if (!Object.hasOwn(titles, section)) notFound();
+  const data = await context();
+  const q = await searchParams;
+  const contact =
+    section === "contact"
+      ? (await db.setting.findUnique({ where: { key: "contact" } }))?.value
+      : null;
+  const info: Record<string, string> = {
+    about:
+      "ساون برای مقایسه محصولات دیجیتال و انتخاب قطعات کامپیوتر طراحی شده است. قیمت‌های دلاری و نرخ تبدیل را تحریریه به‌صورت دستی ثبت می‌کند. قیمت نهایی فروشندگان ممکن است متفاوت باشد.",
+    privacy:
+      "نام و ایمیل برای مدیریت حساب و کوکی نشست برای ورود استفاده می‌شوند. ذخیره‌های حساب خصوصی‌اند. مشخصات سیستم، تصویر، شهر و راه ارتباطی پس از تأیید عمومی می‌شوند. می‌توانید سیستم یا ذخیره‌های خود را از حساب حذف کنید.",
+    terms:
+      "ساون تنها مشخصات و آگهی‌های تأییدشده را نمایش می‌دهد. مسئولیت بررسی مشخصات، تماس و هرگونه معامله خارج از ساون با طرفین است. از انتشار اطلاعات شخصی دیگران و محتوای گمراه‌کننده خودداری کنید.",
+    contact:
+      contact ||
+      "هنوز راه تماس عمومی ثبت نشده است. برای گزارش یک آگهی از گزینه گزارش در صفحه سیستم‌های کاربران استفاده کنید.",
+  };
+  if (info[section])
+    return (
+      <Page title={titles[section]}>
+        <p className="panel prose">{info[section]}</p>
+      </Page>
+    );
+  const content = async () => {
+    if (section === "articles") {
+      const rows = await db.article.findMany({
+        where: { status: "PUBLISHED" },
+        orderBy: { updatedAt: "desc" },
+      });
+      return rows.length ? (
+        rows.map((a) => <Story key={a.slug} a={a} />)
+      ) : (
+        <Empty />
+      );
+    }
+    if (section === "picks") {
+      const picks = await db.pick.findMany({
+        where: publicPick,
+        include: { product: true, build: { include: setItems } },
+        orderBy: { updatedAt: "desc" },
+      });
+      return picks.length ? (
+        picks.map((p) => (
+          <div key={p.id} className="split panel">
+            {p.product ? (
+              <Card p={p.product} data={data} badge={p.title} />
+            ) : (
+              p.build && <BuildCard s={p.build} data={data} />
+            )}
+            <div>
+              <Title>{p.title}</Title>
+              <strong>
+                برای {p.audience} · {p.budget}
+              </strong>
+              <p>{p.reason}</p>
+              <h3>محدودیت‌ها</h3>
+              <p>{p.limits}</p>
+              <h3>جایگزین‌ها</h3>
+              <p>{p.alternatives}</p>
+              <small>بازبینی در {date(p.updatedAt)}</small>
+            </div>
+          </div>
+        ))
+      ) : (
+        <Empty />
+      );
+    }
+    if (section === "community") {
+      const listings = await db.listing.findMany({
+        where: { status: "APPROVED" },
+        orderBy: { updatedAt: "desc" },
+      });
+      return (
+        <>
+          <p className="panel">{info.terms}</p>
+          <Link className="primary" href="/account#listing">
+            معرفی سیستم من
+          </Link>
+          {!listings.length && <Empty />}
+          {listings.map((l) => (
+            <article className="panel" key={l.id} id={l.id}>
+              <h2>{l.title}</h2>
+              <p>
+                {l.city} ·{" "}
+                {l.price
+                  ? fa(l.price.toString()) + " تومان"
+                  : "قیمت اعلام نشده"}
+              </p>
+              {l.images.map((url) => (
+                <Art key={url} src={url} />
+              ))}
+              <p>{l.description}</p>
+              <p className="whitespace-pre-line">{l.parts}</p>
+              <a
+                className="pill"
+                rel="noreferrer nofollow ugc"
+                href={l.contact}
+              >
+                تماس خارج از ساون
+              </a>
+              <details>
+                <summary>گزارش آگهی</summary>
+                <form action={personal}>
+                  <input type="hidden" name="id" value={l.id} />
+                  <label>
+                    دلیل گزارش
+                    <input
+                      name="reason"
+                      minLength={2}
+                      maxLength={500}
+                      required
+                    />
+                  </label>
+                  <button name="action" value="report" className="primary">
+                    ارسال گزارش
+                  </button>
+                </form>
+              </details>
+            </article>
+          ))}
+        </>
+      );
+    }
+    const sets = await db.selection.findMany({
+      where: publicSet,
+      include: setItems,
+    });
+    if (section === "builds")
+      return sets.length ? (
+        sets.map((s) => <BuildCard key={s.id} s={s} data={data} />)
+      ) : (
+        <Empty />
+      );
+    const category = param(q.category),
+      profile = param(q.profile),
+      need = param(q.need),
+      budget = /^\d{1,22}$/.test(param(q.budget))
+        ? BigInt(param(q.budget))
+        : 0n;
+    const cats = await db.category.findMany({
+      where: { products: { some: { status: "PUBLISHED" } } },
+    });
+    const products =
+      budget && category !== "build"
+        ? await db.product.findMany({
+            where: {
+              categoryId: category,
+              status: "PUBLISHED",
+              usd: { not: null },
+            },
+            orderBy: { usd: "asc" },
+          })
+        : [];
+    const found = recommend(
+      products.map(part),
+      profile,
+      budget,
+      data.rate,
+      need,
+    );
+    const fits = sets.filter(
+      (s) =>
+        category === "build" &&
+        data.rate &&
+        s.profile === profile &&
+        s.items.length &&
+        s.items.every(
+          (i) => i.product.usd && i.product.status === "PUBLISHED",
+        ) &&
+        match(
+          s.notes + " " + s.items.map((i) => i.product.name).join(" "),
+          need,
+        ) &&
+        s.items.reduce(
+          (v, i) => v + toman(i.product.usd!.toString(), data.rate),
+          0n,
+        ) <= budget,
+    );
+    return (
+      <>
+        <form className="panel fields">
+          <label>
+            دسته
+            <select name="category" defaultValue={category}>
+              {cats.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.name}
+                </option>
+              ))}
+              <option value="build">سیستم کامل</option>
+            </select>
+          </label>
+          <label>
+            کاربری
+            <select name="profile" defaultValue={profile}>
+              {profiles.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            حداکثر بودجه (تومان)
+            <input
+              name="budget"
+              type="number"
+              min="1"
+              defaultValue={param(q.budget)}
+              required
+            />
+          </label>
+          <label>
+            ویژگی ضروری (اختیاری)
+            <input name="need" defaultValue={need} placeholder="مثلاً 16 GB" />
+          </label>
+          <button className="primary">پیدا کردن پیشنهادها</button>
+        </form>
+        {budget > 0n &&
+          (!found.length && !fits.length ? (
+            <Empty>
+              اطلاعات کافی برای پیشنهاد قابل‌اعتماد با این شرایط نداریم.
+            </Empty>
+          ) : (
+            <>
+              <p>
+                این گزینه‌ها در بودجه شما هستند و کاربری «{profile}» برای آن‌ها
+                ثبت شده است.{" "}
+                {need && "ویژگی «" + need + "» هم در اطلاعات آن‌ها آمده است."}{" "}
+                محصولات از ارزان‌ترین مرتب شده‌اند.
+              </p>
+              <div className="gridcards">
+                {products
+                  .filter((p) => found.some((f) => f.slug === p.slug))
+                  .slice(0, 12)
+                  .map((p) => (
+                    <Card p={p} data={data} key={p.slug} />
+                  ))}
+              </div>
+              {fits.map((s) => (
+                <BuildCard key={s.id} s={s} data={data} />
+              ))}
+            </>
+          ))}
+      </>
+    );
+  };
+  return (
+    <Page title={titles[section]}>
+      <Demo data={data} />
+      {await content()}
+    </Page>
+  );
+}

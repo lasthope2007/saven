@@ -1,0 +1,163 @@
+import Link from "next/link";
+import { db, param, visible, type Query } from "@/lib/db";
+import { context, Page, Demo, Empty } from "@/components/ui";
+import { date, fa, price } from "@/lib/money";
+export const metadata = { title: "تحلیل قیمت" };
+const ranges = ["7", "30", "90", "365", "all"];
+export default async function Prices({
+  searchParams,
+}: {
+  searchParams: Query;
+}) {
+  const s = await searchParams;
+  const [data, products] = await Promise.all([
+    context(),
+    db.product.findMany({
+      where: visible,
+      select: { slug: true, name: true, usd: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
+  const p = products.find((i) => i.slug === param(s.product)) || products[0];
+  if (!p)
+    return (
+      <Page title="تحلیل قیمت">
+        <Empty />
+      </Page>
+    );
+  const period = ranges.includes(param(s.days)) ? param(s.days) : "30";
+  const history = await db.snapshot.findMany({
+    where: {
+      productId: p.slug,
+      createdAt:
+        period === "all"
+          ? undefined
+          : { gte: new Date(new Date().getTime() - Number(period) * 86400000) },
+    },
+    orderBy: { id: "asc" },
+    include: { rate: true, event: { select: { action: true } } },
+  });
+  return (
+    <Page title="تحلیل قیمت">
+      <Demo data={data} />
+      <form className="panel actions">
+        <label>
+          محصول
+          <select name="product" defaultValue={p.slug}>
+            {products.map((p) => (
+              <option key={p.slug} value={p.slug}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="primary">نمایش روند</button>
+      </form>
+      <h2>
+        {p.name} · {price(p.usd, data.rate)}
+      </h2>
+      <div className="actions">
+        {ranges.map((key, i) => (
+          <Link
+            className={"pill " + (period === key ? "selected" : "")}
+            key={key}
+            href={"?product=" + p.slug + "&days=" + key}
+          >
+            {["۷ روز", "۳۰ روز", "۹۰ روز", "یک سال", "همه"][i]}
+          </Link>
+        ))}
+      </div>
+      {history.length < 2 ? (
+        <Empty>
+          برای نمایش روند، حداقل دو قیمت ثبت‌شده در این بازه لازم است.
+        </Empty>
+      ) : (
+        ["قیمت تومان", "قیمت دلار محصول", "نرخ دلار به تومان"].map(
+          (title, i) => {
+            const values = history.map(
+              (h) => [h.toman, h.usd, h.rate.amount][i],
+            );
+            const low = values.reduce((a, b) => (a.lessThan(b) ? a : b)),
+              high = values.reduce((a, b) => (a.greaterThan(b) ? a : b));
+            const diff = high.minus(low),
+              first = values[0],
+              change = first.isZero()
+                ? null
+                : values.at(-1)!.div(first).minus(1).mul(100).toFixed(2);
+            const start = +history[0].createdAt,
+              span = +history.at(-1)!.createdAt - start;
+            return (
+              <section className="panel" key={title}>
+                <h3>{title}</h3>
+                <div className="actions">
+                  کمینه {low.toString()} · بیشینه {high.toString()} · تغییر{" "}
+                  <bdi>{change ? change + "%" : "—"}</bdi>
+                </div>
+                <svg
+                  role="img"
+                  aria-label={title}
+                  viewBox="0 0 900 135"
+                  width="100%"
+                  className="text-blue-500"
+                >
+                  <polyline
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    points={values
+                      .map((v, j) =>
+                        [
+                          8 +
+                            884 *
+                              (span
+                                ? (+history[j].createdAt - start) / span
+                                : j / (values.length - 1)),
+                          120 -
+                            (diff.isZero()
+                              ? 55
+                              : v.minus(low).div(diff).toNumber() * 105),
+                        ].join(","),
+                      )
+                      .join(" ")}
+                  />
+                </svg>
+                <div className="flex justify-between" dir="ltr">
+                  <small>{date(history[0].createdAt)}</small>
+                  <small>{date(history.at(-1)!.createdAt)}</small>
+                </div>
+              </section>
+            );
+          },
+        )
+      )}
+      {!!history.length && (
+        <div className="panel scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>زمان</th>
+                <th>دلار</th>
+                <th>نرخ تبدیل</th>
+                <th>تومان</th>
+                <th>علت</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history.reverse().map((h) => (
+                <tr key={String(h.id)}>
+                  <td>{h.createdAt.toLocaleString("fa-IR")}</td>
+                  <td>{h.usd.toString()}</td>
+                  <td>{h.rate.amount.toString()}</td>
+                  <td>{fa(h.toman.toString())}</td>
+                  <td>
+                    {h.event.action === "RATE" ? "تغییر نرخ" : "قیمت محصول"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Page>
+  );
+}

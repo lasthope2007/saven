@@ -1,0 +1,93 @@
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 10px;
+  text-align: center;
+}
+.comparison small {
+  display: none;
+}
+.comparison > div,
+.option {
+  padding: 10px;
+  overflow-wrap: anywhere;
+}
+.option {
+  background: var(--panel);
+  border-radius: 18px;
+  text-align: center;
+  position: relative;
+}
+.option img {
+  margin: 10px auto;
+  height: 104px;
+  object-fit: contain;
+}
+.option button {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+}
+.spec {
+  margin: 8px 0;
+  padding: 12px;
+  background: var(--panel);
+  border-radius: 17px;
+}
+.spec h3 {
+  font-size: 15px;
+  text-align: center;
+}
+.different {
+  background: var(--tint);
+  box-shadow: inset -4px 0 var(--blue);
+}
+.check {
+  padding: 6px;
+}
+.ok {
+  color: #16815f;
+}
+.bad {
+  color: #e0464b;
+}
+.warn {
+  color: #ce7816;
+}
+@media (max-width: 700px) {
+  .hero {
+    padding: 0 0 16px;
+  }
+  .comparison {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 14px;
+  }
+  .comparison small {
+    display: block;
+  }
+  .spec {
+    padding: 6px;
+  }
+  .option {
+    min-width: 0;
+  }
+  .option img {
+    height: 80px;
+  }
+}
+@media (min-width: 701px) {
+  .card .art {
+    transform: scale(1.11);
+  }
+  .scene {
+    mask-image:
+      linear-gradient(
+        to right,
+        transparent,
+        #000 7%,
+        #000 94%,
+        transparent 100%
+      ),
+      linear-gradient(to bottom, #000 96%, transparent);
+  }
+}
