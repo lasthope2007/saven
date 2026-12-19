@@ -86,6 +86,8 @@ For an additional fresh-install test, target an unused local schema named `saven
 
 ## Neon and Vercel
 
+Read the [production environment checklist](docs/production-hardening/PRODUCTION-ENVIRONMENT.md) before building. For local production-mode testing only, set `SAVEN_ENV=local` for both build and start with explicit loopback URLs. Hosted builds require the provider variables and TLS database connections.
+
 Create a clean [Neon database](https://neon.com/docs/guides/prisma) and keep preview branches separate. Use the pooled connection at runtime and the direct connection for migrations. Set production variables in the Vercel project. Keep test flags unset. Apply reviewed migrations with `npx prisma migrate deploy` in a trusted release job against the target database. Run `npm run categories` to initialize its category templates. Import the GitHub repository as a Next.js project with Node 24, npm ci and npm run build. Prisma Client generation is part of the [Vercel build](https://www.prisma.io/docs/orm/prisma-client/deployment/serverless/deploy-to-vercel). Connect the domain, verify BOTH origin and callback settings, deploy, test providers and bootstrap the first verified administrator. Do not seed production.
 
 ## Before launch

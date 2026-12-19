@@ -1,4 +1,6 @@
 import type { NextConfig } from "next";
+import { environment } from "./lib/environment";
+environment(process.env);
 const config: NextConfig = {
   distDir: process.env.SAVEN_QA === "1" ? ".next-qa" : ".next",
   devIndicators: false,
