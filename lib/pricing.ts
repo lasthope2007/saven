@@ -35,14 +35,20 @@ export async function changePrices(
       if (fx && previous?.amount.equals(change.rate)) return;
       if (!fx && !previous) throw Error("rate");
       const updated: string[] = [];
-      if (!fx)
-        for (const { slug, usd } of items) {
-          const p = await tx.product.findUniqueOrThrow({ where: { slug } });
-          if (!p.usd?.equals(usd)) {
-            await tx.product.update({ where: { slug }, data: { usd } });
-            updated.push(slug);
-          }
-        }
+      if (!fx) {
+        const rows = items.map(
+          ({ slug, usd }) => Prisma.sql`(${slug}::text,${usd}::numeric)`,
+        );
+        const count = await tx.product.count({
+          where: { slug: { in: items.map((i) => i.slug) } },
+        });
+        if (count !== items.length) throw Error("unknown");
+        const changed = await tx.$queryRaw<{ slug: string }[]>`
+          UPDATE "Product" p SET usd=v.usd,"updatedAt"=statement_timestamp() AT TIME ZONE 'UTC'
+          FROM (VALUES ${Prisma.join(rows)}) AS v(slug,usd)
+          WHERE p.slug=v.slug AND p.usd IS DISTINCT FROM v.usd RETURNING p.slug`;
+        updated.push(...changed.map((p) => p.slug));
+      }
       if (!fx && !updated.length) return;
       await tx.activity.create({
         data: {
@@ -61,7 +67,7 @@ export async function changePrices(
         ? Prisma.empty
         : Prisma.sql`AND slug IN (${Prisma.join(updated)})`;
       await tx.$executeRaw`INSERT INTO "Snapshot" ("productId",usd,"rateId",toman,"eventId","createdAt")
- SELECT slug,usd,${rate.id},round(usd * ${rate.amount}::numeric),${id},clock_timestamp() FROM "Product" WHERE usd IS NOT NULL ${predicate}`;
+ SELECT slug,usd,${rate.id},round(usd * ${rate.amount}::numeric),${id},statement_timestamp() AT TIME ZONE 'UTC' FROM "Product" WHERE usd IS NOT NULL ${predicate}`;
     },
     { timeout: 30000 },
   );

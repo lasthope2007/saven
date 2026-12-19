@@ -149,6 +149,7 @@ model Product {
 
   @@index([status, categoryId, brandId])
   @@index([usd])
+  @@index([specs], type: Gin, map: "product_specs")
 }
 
 model Activity {
@@ -201,18 +202,24 @@ model Saved {
 }
 
 model Selection {
-  id        String          @id @default(cuid())
-  ownerId   String?
-  owner     User?           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  kind      Kind
-  title     String
-  profile   String
-  notes     String          @default("")
-  status    Status          @default(DRAFT)
-  items     SelectionItem[]
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
-  picks     Pick[]
+  id           String          @id @default(cuid())
+  ownerId      String?
+  owner        User?           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  kind         Kind
+  title        String
+  profile      String
+  notes        String          @default("")
+  budget       String?
+  strengths    String?
+  limits       String?
+  alternatives String?
+  performance  String?
+  source       String?
+  status       Status          @default(DRAFT)
+  items        SelectionItem[]
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  picks        Pick[]
 
   @@index([ownerId, status, kind])
 }
@@ -306,4 +313,10 @@ model Media {
   id        String   @id @default(cuid())
   data      Bytes
   createdAt DateTime @default(now())
+}
+
+model WriteWindow {
+  key      String   @id
+  startsAt DateTime
+  count    Int
 }

@@ -20,7 +20,9 @@ async function send(to: string, url: string, subject: string) {
       const fs = await import("node:fs/promises");
       await fs.mkdir(".local", { recursive: true });
       await fs.writeFile(
-        ".local/last-mail.json",
+        process.env.SAVEN_QA === "1"
+          ? ".local/qa-mail.json"
+          : ".local/last-mail.json",
         JSON.stringify({ to, url, subject }),
       );
       return;

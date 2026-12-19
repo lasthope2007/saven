@@ -1,50 +1,7 @@
 import "dotenv/config";
 import { db } from "../lib/db";
-import { slots, profiles, type Specs } from "../lib/rules";
-const names: Specs = {
-  phone: "گوشی موبایل",
-  laptop: "لپ‌تاپ",
-  earbuds: "هندزفری",
-  parts: "قطعات کامپیوتر",
-  ...slots,
-  tablet: "تبلت",
-  watch: "ساعت هوشمند",
-  tv: "تلویزیون",
-  gaming: "لوازم بازی",
-  network: "شبکه",
-  console: "کنسول بازی",
-  camera: "دوربین",
-  mic: "میکروفون",
-  accessories: "لوازم جانبی",
-};
-const fields: Specs = {
-  screen: "نمایشگر",
-  storage: "حافظه داخلی",
-  ram: "رم",
-  chip: "پردازنده",
-  weight: "وزن",
-  battery: "شارژدهی",
-  anc: "حذف نویز",
-  panel: "نوع پنل",
-  refresh: "نرخ نوسازی",
-  socket: "سوکت",
-  chipsets: "چیپست‌ها",
-  cores: "هسته",
-  watts: "توان (وات)",
-  length: "طول (میلی‌متر)",
-  vram: "حافظه گرافیکی",
-  forms: "فرم‌های قابل نصب",
-  clearance: "فضای کارت (میلی‌متر)",
-  chipset: "چیپست",
-  memory: "نسل حافظه",
-  maxRam: "حداکثر رم (GB)",
-  form: "فرم",
-  interfaces: "اتصالات",
-  capacity: "ظرفیت (GB)",
-  interface: "اتصال",
-  sockets: "سوکت‌ها",
-  usage: "کاربری",
-};
+import { profiles, type Specs } from "../lib/rules";
+import { categories } from "../lib/categories";
 const [game, code, , design, general] = profiles;
 const rows: [string, string, string, string, number, Specs][] = [
   [
@@ -232,31 +189,7 @@ async function run() {
         (await tx.exchangeRate.count())
       )
         throw Error("Use an empty local database");
-      for (const [key, name] of Object.entries(names)) {
-        const keys = new Set(
-          rows.filter((r) => r[0] === key).flatMap((r) => Object.keys(r[5])),
-        );
-        await tx.category.create({
-          data: {
-            slug: key,
-            name,
-            parentId: [
-              "cpu",
-              "gpu",
-              "board",
-              "ram",
-              "ssd",
-              "hdd",
-              "case",
-              "psu",
-              "cooler",
-            ].includes(key)
-              ? "parts"
-              : null,
-            fields: Object.fromEntries([...keys].map((k) => [k, fields[k]])),
-          },
-        });
-      }
+      for (const data of categories) await tx.category.create({ data });
       await tx.setting.create({ data: { key: "demo", value: "yes" } });
       await tx.exchangeRate.create({
         data: {

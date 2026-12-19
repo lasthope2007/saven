@@ -1,8 +1,6 @@
 import sharp from "sharp";
-import { db } from "./db";
-export async function upload(f: FormData) {
-  const file = f.get("file");
-  if (!(file instanceof File) || !file.size) return;
+import type { Prisma } from "@prisma/client";
+async function encode(file: File) {
   if (
     file.size > 3000000 ||
     !["image/png", "image/webp", "image/jpeg"].includes(file.type)
@@ -29,5 +27,37 @@ export async function upload(f: FormData) {
       .webp({ quality: 86 })
       .toBuffer(),
   );
-  return "/media/" + (await db.media.create({ data: { data } })).id;
+  return data;
+}
+
+export async function prepareFiles(f: FormData, max = 1) {
+  const files = f
+    .getAll("file")
+    .filter((file): file is File => file instanceof File && file.size > 0);
+  if (files.length > max || files.reduce((n, x) => n + x.size, 0) > 3000000)
+    throw Error("image");
+  const images: Uint8Array<ArrayBuffer>[] = [];
+  for (const file of files) images.push(await encode(file));
+  return images;
+}
+export async function storeFiles(
+  tx: Prisma.TransactionClient,
+  images: Uint8Array<ArrayBuffer>[],
+) {
+  const urls: string[] = [];
+  for (const data of images)
+    urls.push(
+      "/media/" +
+        (await tx.media.create({ data: { data }, select: { id: true } })).id,
+    );
+  return urls;
+}
+export async function discardFiles(
+  tx: Prisma.TransactionClient,
+  urls: string[],
+) {
+  const ids = urls
+    .filter((s) => s.startsWith("/media/"))
+    .map((s) => s.slice(7));
+  if (ids.length) await tx.media.deleteMany({ where: { id: { in: ids } } });
 }

@@ -12,10 +12,20 @@ import {
   Story,
 } from "@/components/ui";
 import { SearchBox } from "@/components/search";
-export const metadata = {
-  title: "محصولات و جستجو",
-  alternates: { canonical: "/products" },
-};
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Query;
+}) {
+  const s = await searchParams;
+  const key = param(s.category);
+  const c = key ? await db.category.findUnique({ where: { slug: key } }) : null;
+  return {
+    title: c?.name || "محصولات و جستجو",
+    alternates: { canonical: c ? "/products?category=" + c.slug : "/products" },
+    ...(param(s.q) ? { robots: { index: false } } : {}),
+  };
+}
 export default async function Catalog({
   searchParams,
 }: {

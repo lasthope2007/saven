@@ -56,6 +56,7 @@ export function Planner({
     (build ? "&profile=" + encodeURIComponent(profile) : "");
   function update(list: string[]) {
     set(list);
+    if (list.length < 2) differences(false);
     show("");
   }
   function remove(id: string) {
@@ -287,6 +288,11 @@ export function Planner({
                     </div>
                   </div>
                 ))}
+              {only && !rows.some((r) => r.diff) && (
+                <p className="empty panel">
+                  در مشخصات ثبت‌شده تفاوتی پیدا نشد.
+                </p>
+              )}
               {!only && parts.some((p) => p.advantage || p.limitation) && (
                 <div className="spec">
                   <h3>مزایا و محدودیت‌ها از نگاه تحریریه</h3>

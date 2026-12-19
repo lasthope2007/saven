@@ -2,13 +2,16 @@
 import { z } from "zod";
 import { db } from "./db";
 import { requireUser } from "./auth";
-import { validSelection } from "./rules";
+import { validSelection, assess, profiles } from "./rules";
+import { part } from "./catalog";
+import { Prisma } from "@prisma/client";
+import { withinLimit } from "./write-limit";
 import { parseSpecs, slug, csv } from "./validate";
 import { changePrices } from "./pricing";
-import { upload } from "./media";
+import { prepareFiles, storeFiles, discardFiles } from "./media";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-const text = z.string().trim().min(1).max(200);
+const text = z.string().trim().min(1);
 const status = z.enum([
   "PUBLISHED",
   "ARCHIVED",
@@ -50,7 +53,7 @@ export async function administer(f: FormData) {
   let notice = "saved";
   try {
     if (
-      ["csv", "users", "prices", "moderate", "reports"].includes(op) &&
+      (id || ["csv", "users", "prices", "moderate", "reports"].includes(op)) &&
       !confirmed
     )
       throw Error("confirm");
@@ -66,10 +69,36 @@ export async function administer(f: FormData) {
             : { prices: [{ slug: slug.parse(v("slug")), usd: v("usd") }] },
       );
     } else {
-      const image = ["products", "articles"].includes(op)
-        ? await upload(f)
-        : null;
+      if (
+        ["products", "articles"].includes(op) &&
+        f.get("file") instanceof File &&
+        !(await withinLimit(actorId, "upload"))
+      )
+        throw Error("limit");
+      if (
+        id &&
+        ["products", "articles", "categories"].includes(op) &&
+        id !== v("slug")
+      )
+        throw Error("id");
+      const files = ["products", "articles"].includes(op)
+        ? await prepareFiles(f, op === "products" ? 6 : 1)
+        : [];
       await db.$transaction(async (tx) => {
+        if (op === "users")
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(170173)`;
+        await tx.user.findFirstOrThrow({
+          where: {
+            id: actorId,
+            emailVerified: true,
+            suspended: false,
+            role:
+              op === "moderate" || op === "reports"
+                ? { in: ["SUPER_ADMIN", "MODERATOR"] }
+                : "SUPER_ADMIN",
+          },
+        });
+        const uploaded = await storeFiles(tx, files);
         let target = id || v("slug") || v("name") || op;
         switch (op) {
           case "categories": {
@@ -91,11 +120,8 @@ export async function administer(f: FormData) {
             for (const p of existing)
               parseSpecs(JSON.stringify(p.specs), fields);
             const data = { name: read("name"), parentId, fields };
-            await tx.category.upsert({
-              where: { slug: key },
-              update: data,
-              create: { slug: key, ...data },
-            });
+            if (id) await tx.category.update({ where: { slug: key }, data });
+            else await tx.category.create({ data: { slug: key, ...data } });
             break;
           }
           case "brands": {
@@ -117,7 +143,16 @@ export async function administer(f: FormData) {
               (await tx.selectionItem.count({ where: { productId: key } }))
             )
               throw Error();
-            const images = f.has("clear") ? [] : prev?.images || [];
+            const old = prev?.images || [];
+            const images = f.has("clear")
+              ? []
+              : old.filter((i) => !f.getAll("removeImage").includes(i));
+            if (images.length + uploaded.length > 6) throw Error("image");
+            const entered = Object.fromEntries(
+              [...f.entries()]
+                .filter(([k, v]) => k.startsWith("spec.") && String(v).trim())
+                .map(([k, v]) => [k.slice(5), v]),
+            );
             const data = {
               name: read("name"),
               model: read("model"),
@@ -127,15 +162,30 @@ export async function administer(f: FormData) {
               body: v("body").slice(0, 20000),
               seo: v("seo").slice(0, 320),
               status: status.parse(v("status")),
-              specs: parseSpecs(v("specs"), category.fields),
-              images: image ? [image, ...images].slice(0, 6) : images,
+              specs: parseSpecs(
+                v("specs") || JSON.stringify(entered),
+                category.fields,
+              ),
+              images: [...uploaded, ...images],
             };
             if (id) await tx.product.update({ where: { slug: key }, data });
             else await tx.product.create({ data: { slug: key, ...data } });
+            await discardFiles(
+              tx,
+              old.filter((i) => !images.includes(i)),
+            );
             break;
           }
           case "articles": {
             const key = slug.parse(v("slug"));
+            const image = uploaded[0];
+            if (id && (image || f.has("clear"))) {
+              const old = await tx.article.findUniqueOrThrow({
+                where: { slug: key },
+                select: { image: true },
+              });
+              if (old.image) await discardFiles(tx, [old.image]);
+            }
             const data = {
               title: read("title"),
               category: read("category"),
@@ -165,14 +215,39 @@ export async function administer(f: FormData) {
           case "builds": {
             const ids = list("products"),
               parts = await tx.product.findMany({
-                where: { slug: { in: ids }, status: "PUBLISHED" },
+                where: {
+                  slug: { in: ids },
+                  status: v("status") === "PUBLISHED" ? "PUBLISHED" : undefined,
+                },
               });
-            if (parts.length !== ids.length || !validSelection(parts, "BUILD"))
+            if (
+              parts.length !== ids.length ||
+              !validSelection(parts, "BUILD") ||
+              !profiles.includes(v("profile"))
+            )
               throw Error();
+            if (
+              v("status") === "PUBLISHED" &&
+              assess(parts.map(part)).checks.some((c) => c.state === "bad")
+            )
+              throw Error("incompatible");
             const data = {
               title: read("title"),
               profile: read("profile"),
               notes: read("notes", 6000),
+              budget: v("budget").slice(0, 200) || null,
+              strengths: v("strengths").slice(0, 1000) || null,
+              limits: v("limits").slice(0, 1000) || null,
+              alternatives: v("alternatives").slice(0, 1000) || null,
+              performance: v("performance").slice(0, 1000) || null,
+              source: v("performance")
+                ? z
+                    .string()
+                    .url()
+                    .max(500)
+                    .startsWith("https://")
+                    .parse(v("source"))
+                : null,
               status: status.parse(v("status")),
             };
             const create = ids.map((productId, position) => ({
@@ -259,7 +334,16 @@ export async function administer(f: FormData) {
       });
     }
   } catch (e) {
-    notice = e instanceof Error && e.message === "rate" ? "rate" : "error";
+    notice =
+      e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002"
+        ? "duplicate"
+        : e instanceof Error &&
+            ["rate", "limit", "image", "incompatible"].includes(e.message)
+          ? e.message
+          : e instanceof SyntaxError ||
+              (e instanceof Error && e.message === "fields")
+            ? "specs"
+            : "error";
   }
   revalidatePath("/", "layout");
   redirect("/studio?tab=" + op + "&notice=" + notice);

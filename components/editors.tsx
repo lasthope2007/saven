@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 import { administer } from "@/lib/studio";
 import { db, setItems } from "@/lib/db";
 import { profiles } from "@/lib/rules";
+import { ProductFields, StudioSubmit } from "./product-fields";
+import { specLabels } from "@/lib/catalog";
+import Image from "next/image";
 export function Input({
   name,
   label,
@@ -86,7 +89,7 @@ export function Edit({
           می‌کنم
         </label>
       )}
-      <button className="primary">ثبت تغییرات</button>
+      <StudioSubmit />
     </form>
   );
 }
@@ -131,13 +134,15 @@ function Slug({ value }: { value?: string }) {
     </label>
   );
 }
-function FileInput() {
+function FileInput({ multiple = false }: { multiple?: boolean }) {
   return (
     <>
       <label>
-        تصویر (PNG، JPEG یا WebP تا ۳ مگابایت)
+        {multiple ? "تا ۶ تصویر" : "تصویر"} (PNG، JPEG یا WebP، مجموعاً تا ۳
+        مگابایت)
         <input
           type="file"
+          multiple={multiple}
           name="file"
           accept="image/png,image/jpeg,image/webp"
         />
@@ -246,11 +251,14 @@ export async function Editor({ op, id }: { op: string; id: string }) {
                 options={brands}
                 value={p?.brandId}
               />
-              <Select
-                label="دسته"
-                name="categoryId"
-                options={options}
-                value={p?.categoryId}
+              <ProductFields
+                categories={cats.map((c) => ({
+                  id: c.slug,
+                  name: c.name,
+                  fields: specLabels(c.fields),
+                }))}
+                initial={p?.categoryId}
+                specs={specLabels(p?.specs || {})}
               />
               <Input label="خلاصه" name="summary" value={p?.summary} />
               <Input
@@ -260,20 +268,19 @@ export async function Editor({ op, id }: { op: string; id: string }) {
                 value={p?.body}
                 optional
               />
-              <details>
-                <summary>کلیدهای مجاز هر دسته</summary>
-                {cats.map((c) => (
-                  <p key={c.slug}>
-                    {c.name} · <bdi>{JSON.stringify(c.fields)}</bdi>
-                  </p>
-                ))}
-              </details>
-              <Input
-                name="specs"
-                long
-                label="ویژگی‌ها در قالب JSON با مقادیر متنی"
-                value={JSON.stringify(p?.specs || {}, null, 2)}
-              />
+              {p?.images.map((url, i) => (
+                <label key={url}>
+                  <Image
+                    unoptimized
+                    alt={"تصویر " + (i + 1)}
+                    src={url}
+                    width={96}
+                    height={80}
+                  />
+                  <input type="checkbox" name="removeImage" value={url} /> حذف
+                  تصویر
+                </label>
+              ))}
               <small>قیمت دلاری را در زبانه قیمت‌ها ثبت کنید.</small>
             </>
           )}
@@ -309,7 +316,7 @@ export async function Editor({ op, id }: { op: string; id: string }) {
                 value={a?.seo || p?.seo}
                 optional
               />
-              <FileInput />
+              <FileInput multiple={op === "products"} />
             </>
           )}
           {op === "builds" && (
@@ -323,8 +330,47 @@ export async function Editor({ op, id }: { op: string; id: string }) {
               <Input
                 long
                 name="notes"
-                label="بودجه، مزایا، محدودیت‌ها، ارزش و جایگزین‌ها"
+                label="توضیحات و دلیل ارزش خرید"
                 value={b?.notes}
+              />
+              <Input
+                name="budget"
+                label="بازه بودجه"
+                value={b?.budget}
+                optional
+              />
+              <Input
+                name="strengths"
+                label="مزایا"
+                value={b?.strengths}
+                long
+                optional
+              />
+              <Input
+                name="limits"
+                label="محدودیت‌ها"
+                value={b?.limits}
+                long
+                optional
+              />
+              <Input
+                name="alternatives"
+                label="جایگزین‌ها"
+                value={b?.alternatives}
+                optional
+              />
+              <Input
+                name="performance"
+                label="برآورد مستند عملکرد و محدودیت‌های آن"
+                value={b?.performance}
+                long
+                optional
+              />
+              <Input
+                name="source"
+                label="منبع HTTPS (برای ثبت برآورد الزامی است)"
+                value={b?.source}
+                optional
               />
             </>
           )}

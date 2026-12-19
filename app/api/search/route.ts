@@ -1,21 +1,88 @@
-import { db, visible } from "@/lib/db";
+import { db, visible, publicSet } from "@/lib/db";
+import { normalizeQuery } from "@/lib/catalog";
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams.get("q")?.trim().slice(0, 100);
   if (!q) return Response.json([]);
-  const filter = { contains: q, mode: "insensitive" as const };
-  return Response.json(
-    await db.product.findMany({
-      where: {
-        ...visible,
-        OR: [
-          { name: filter },
-          { summary: filter },
-          { category: { name: filter } },
-          { brand: { name: filter } },
-        ],
-      },
-      select: { name: true, slug: true },
-      take: 6,
-    }),
-  );
+  const filter = { contains: normalizeQuery(q), mode: "insensitive" as const };
+  const [products, categories, brands, articles, builds, listings] =
+    await Promise.all([
+      await db.product.findMany({
+        where: {
+          ...visible,
+          OR: [
+            { name: filter },
+            { summary: filter },
+            { category: { name: filter } },
+            { brand: { name: filter } },
+          ],
+        },
+        select: { name: true, slug: true },
+        take: 5,
+      }),
+      db.category.findMany({
+        where: { name: filter },
+        select: { name: true, slug: true },
+        take: 2,
+      }),
+      db.brand.findMany({
+        where: { name: filter },
+        select: { name: true, id: true },
+        take: 2,
+      }),
+      db.article.findMany({
+        where: { status: "PUBLISHED", title: filter },
+        select: { title: true, slug: true },
+        take: 2,
+      }),
+      db.selection.findMany({
+        where: { ...publicSet, title: filter },
+        select: {
+          title: true,
+          items: { select: { productId: true }, orderBy: { position: "asc" } },
+          profile: true,
+        },
+        take: 2,
+      }),
+      db.listing.findMany({
+        where: { status: "APPROVED", title: filter },
+        select: { title: true, id: true },
+        take: 2,
+      }),
+    ]);
+  return Response.json([
+    ...products.map((p) => ({
+      name: p.name,
+      kind: "محصول",
+      href: "/products/" + p.slug,
+    })),
+    ...categories.map((c) => ({
+      name: c.name,
+      kind: "دسته",
+      href: "/products?category=" + c.slug,
+    })),
+    ...brands.map((b) => ({
+      name: b.name,
+      kind: "برند",
+      href: "/products?brand=" + b.id,
+    })),
+    ...articles.map((a) => ({
+      name: a.title,
+      kind: "مقاله",
+      href: "/articles/" + a.slug,
+    })),
+    ...builds.map((s) => ({
+      name: s.title,
+      kind: "سیستم آماده",
+      href:
+        "/builder?ids=" +
+        s.items.map((i) => i.productId).join(",") +
+        "&profile=" +
+        encodeURIComponent(s.profile),
+    })),
+    ...listings.map((l) => ({
+      name: l.title,
+      kind: "سیستم کاربر",
+      href: "/community#" + l.id,
+    })),
+  ]);
 }

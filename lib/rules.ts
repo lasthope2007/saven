@@ -62,7 +62,11 @@ export function assess(parts: Part[]) {
     if (!l || !r) return;
     const v = l[x],
       w = r[y];
-    const valid = v && w && (!numeric || (Number(v) > 0 && Number(w) > 0));
+    const valid =
+      v &&
+      w &&
+      (!numeric ||
+        [v, w].every((x) => Number.isFinite(Number(x)) && Number(x) > 0));
     checks.push({
       label,
       state: !valid
@@ -101,7 +105,7 @@ export function assess(parts: Part[]) {
     checks.push({
       label: "توان منبع تغذیه",
       state:
-        !power || !recommended || !(supply > 0)
+        !power || !recommended || !Number.isFinite(supply) || !(supply > 0)
           ? "unknown"
           : supply < power
             ? "bad"

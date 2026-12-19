@@ -36,67 +36,102 @@ export default async function Studio({
     (k) => u.role === "SUPER_ADMIN" || ["moderate", "reports"].includes(k),
   );
   const tab = allowed.includes(param(q.tab)) ? param(q.tab) : allowed[0];
+  const page = Math.max(1, Math.min(100000, parseInt(param(q.page)) || 1));
+  const limit = 25;
+  const paging = { skip: (page - 1) * limit, take: limit + 1 };
+  function pager(count: number) {
+    const url = (n: number) =>
+      "/studio?" +
+      new URLSearchParams({ tab, page: String(n), search: param(q.search) });
+    return (
+      <div className="actions">
+        {page > 1 && (
+          <Link href={url(page - 1)} className="pill">
+            صفحه قبل
+          </Link>
+        )}
+        {count > limit && (
+          <Link href={url(page + 1)} className="pill">
+            صفحه بعد
+          </Link>
+        )}
+      </div>
+    );
+  }
   async function content() {
     if (tab === "moderate") {
       const rows = await db.listing.findMany({
-        orderBy: { updatedAt: "desc" },
+        ...paging,
+        where: param(q.listing) ? { id: param(q.listing) } : undefined,
+        orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       });
       return rows.length ? (
-        rows.map((l) => (
-          <div key={l.id} className="panel">
-            <h3>
-              {l.title} · {l.status}
-            </h3>
-            <p>{l.parts}</p>
-            <p>{l.description}</p>
-            <p>
-              {l.city} · {l.price?.toString()} · {l.contact}
-            </p>
-            {l.images.map((i) => (
-              <Art key={i} src={i} />
-            ))}
-            <Edit op={tab} id={l.id} confirm>
-              <input
-                type="hidden"
-                name="version"
-                value={l.updatedAt.toISOString()}
-              />
-              <Select
-                name="state"
-                label="تصمیم"
-                options={["APPROVED", "REJECTED", "CHANGES", "ARCHIVED"].map(
-                  (id, i) => ({
-                    id,
-                    name: ["تأیید", "رد", "درخواست اصلاح", "بایگانی"][i],
-                  }),
-                )}
-              />
-              <Input label="پیام برای کاربر" name="feedback" optional />
-            </Edit>
-          </div>
-        ))
+        <>
+          {rows.slice(0, limit).map((l) => (
+            <div key={l.id} className="panel">
+              <h3>
+                {l.title} · {l.status}
+              </h3>
+              <p>{l.parts}</p>
+              <p>{l.description}</p>
+              <p>
+                {l.city} · {l.price?.toString()} · {l.contact}
+              </p>
+              {l.images.map((i) => (
+                <Art key={i} src={i} />
+              ))}
+              <Edit op={tab} id={l.id} confirm>
+                <input
+                  type="hidden"
+                  name="version"
+                  value={l.updatedAt.toISOString()}
+                />
+                <Select
+                  name="state"
+                  label="تصمیم"
+                  options={["APPROVED", "REJECTED", "CHANGES", "ARCHIVED"].map(
+                    (id, i) => ({
+                      id,
+                      name: ["تأیید", "رد", "درخواست اصلاح", "بایگانی"][i],
+                    }),
+                  )}
+                />
+                <Input label="پیام برای کاربر" name="feedback" optional />
+              </Edit>
+            </div>
+          ))}
+          {pager(rows.length)}
+        </>
       ) : (
         <Empty />
       );
     }
     if (tab === "reports") {
       const rows = await db.report.findMany({
+        ...paging,
+        orderBy: { createdAt: "desc" },
         where: { resolved: false },
         include: { listing: true },
       });
       return rows.length ? (
-        rows.map((r) => (
-          <div key={r.id} className="panel">
-            <Edit op={tab} id={r.id} confirm>
-              <p>
-                {r.listing.title} · {r.reason}
-              </p>
-              <Link className="link" href="/studio?tab=moderate">
-                مدیریت آگهی
-              </Link>
-            </Edit>
-          </div>
-        ))
+        <>
+          {rows.slice(0, limit).map((r) => (
+            <div key={r.id} className="panel">
+              <Edit op={tab} id={r.id} confirm>
+                <p>
+                  {r.listing.title} · {r.reason}
+                </p>
+                <Link
+                  className="link"
+                  href={"/studio?tab=moderate&listing=" + r.listingId}
+                >
+                  مدیریت آگهی
+                </Link>
+              </Edit>
+            </div>
+          ))}
+          {pager(rows.length)}
+        </>
       ) : (
         <Empty />
       );
@@ -108,7 +143,8 @@ export default async function Studio({
       };
       const users = await db.user.findMany({
         where: { OR: [{ email: filter }, { name: filter }] },
-        take: 100,
+        ...paging,
+        orderBy: { id: "asc" },
         select: {
           id: true,
           name: true,
@@ -129,7 +165,7 @@ export default async function Studio({
             />
             <button className="pill">جستجو</button>
           </form>
-          {users.map((a) => (
+          {users.slice(0, limit).map((a) => (
             <div key={a.id} className="panel">
               <b>
                 {a.name} · {a.email} · {a.role} ·{" "}
@@ -158,6 +194,7 @@ export default async function Studio({
               )}
             </div>
           ))}
+          {pager(users.length)}
         </>
       );
     }
@@ -201,17 +238,27 @@ export default async function Studio({
     }
     if (tab === "csv") return <Csv event={randomUUID()} />;
     if (tab === "prices") {
-      const products = await db.product.findMany({ orderBy: { name: "asc" } });
+      const products = await db.product.findMany({
+        select: { name: true, slug: true, usd: true },
+        orderBy: { name: "asc" },
+      });
+      const latest = await db.exchangeRate.findFirst({
+        orderBy: { id: "desc" },
+      });
       const rates = await db.exchangeRate.findMany({
         orderBy: { id: "desc" },
-        include: { _count: { select: { history: true } } },
-        take: 50,
+        include: {
+          _count: {
+            select: { history: { where: { event: { action: "RATE" } } } },
+          },
+        },
+        ...paging,
       });
       return (
         <>
           <div className="split">
             <div className="panel">
-              <h2>نرخ فعلی {rates[0]?.amount.toString() || "—"}</h2>
+              <h2>نرخ فعلی {latest?.amount.toString() || "—"}</h2>
               <Edit op={tab} confirm>
                 <input type="hidden" name="event" value={randomUUID()} />
                 <Input name="rate" label="نرخ جدید دلار به تومان" />
@@ -237,23 +284,28 @@ export default async function Studio({
             </div>
           </div>
           <h2>سوابق نرخ و محصولات متأثر</h2>
-          {rates.map((r) => (
-            <details className="panel" key={r.id}>
-              <summary>
-                <Link href={"/studio?tab=prices&rate=" + r.id}>
-                  {r.createdAt.toLocaleString("fa-IR")} · {r.amount.toString()}{" "}
-                  تومان · {r._count.history} رکورد
-                </Link>
-              </summary>
-              برای دیدن محصولات، روی نرخ کلیک کنید.
-            </details>
+          {rates.slice(0, limit).map((r) => (
+            <Link
+              className="panel row"
+              key={r.id}
+              href={
+                "/studio?tab=prices&page=" + page + "&rate=" + r.id + "#changes"
+              }
+            >
+              {r.createdAt.toLocaleString("fa-IR")} · {r.amount.toString()}{" "}
+              تومان · {r._count.history} رکورد
+            </Link>
           ))}
+          {pager(rates.length)}
           {param(q.rate) && (
-            <div className="panel">
+            <div className="panel" id="changes">
+              <h3>محصولات متأثر</h3>
               {(
                 await db.snapshot.findMany({
                   where: {
-                    rateId: Number(param(q.rate)) || -1,
+                    rateId:
+                      rates.find((r) => String(r.id) === param(q.rate))?.id ||
+                      -1,
                     event: { action: "RATE" },
                   },
                 })
@@ -275,7 +327,7 @@ export default async function Studio({
       const logs = await db.activity.findMany({
         orderBy: { createdAt: "desc" },
         include: { actor: { select: { name: true } } },
-        take: tab === "home" ? 10 : 200,
+        ...(tab === "home" ? { skip: 0, take: 10 } : paging),
       });
       const counts =
         tab === "home"
@@ -331,7 +383,7 @@ export default async function Studio({
                 </tr>
               </thead>
               <tbody>
-                {logs.map((l) => (
+                {logs.slice(0, limit).map((l) => (
                   <tr key={l.id}>
                     <td>{l.actor?.name || "سیستم"}</td>
                     <td>{l.action}</td>
@@ -341,6 +393,7 @@ export default async function Studio({
                 ))}
               </tbody>
             </table>
+            {pager(logs.length)}
           </div>
         </>
       );

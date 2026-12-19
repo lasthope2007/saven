@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useActionState, useState } from "react";
 import { administer, previewCsv } from "@/lib/studio";
+import { useReady } from "./use-ready";
 export function Csv({ event }: { event: string }) {
   const [state, check, busy] = useActionState(previewCsv, {
     error: "",
@@ -9,6 +10,7 @@ export function Csv({ event }: { event: string }) {
     raw: "",
   });
   const [input, set] = useState("");
+  const ready = useReady();
   return (
     <div className="panel">
       <Link download prefetch={false} className="link" href="/studio/export">
@@ -29,6 +31,7 @@ export function Csv({ event }: { event: string }) {
           }}
         />
         <textarea
+          disabled={!ready}
           name="csv"
           aria-label="داده قیمت"
           value={input}

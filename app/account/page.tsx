@@ -64,6 +64,11 @@ export default async function Account({
       </form>
       <div className="actions">
         <SignOut />
+        <form action={personal}>
+          <button className="pill" name="action" value="revokeOthers">
+            خروج از سایر دستگاه‌ها
+          </button>
+        </form>
         {u.role !== "USER" && (
           <Link className="primary" href="/studio">
             SAVEN Studio

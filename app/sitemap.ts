@@ -10,7 +10,12 @@ export default async function sitemap() {
     where: { status: "PUBLISHED" },
     select: { slug: true, updatedAt: true },
   });
+  const categories = await db.category.findMany({
+    where: { products: { some: visible } },
+    select: { slug: true },
+  });
   return [
+    ...categories.map((c) => ({ url: site + "/products?category=" + c.slug })),
     ...[
       "",
       "products",

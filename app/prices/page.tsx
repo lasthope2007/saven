@@ -2,6 +2,7 @@ import Link from "next/link";
 import { db, param, visible, type Query } from "@/lib/db";
 import { context, Page, Demo, Empty } from "@/components/ui";
 import { date, fa, price } from "@/lib/money";
+import { pageSize, priceHistory } from "@/lib/history";
 export const metadata = { title: "تحلیل قیمت" };
 const ranges = ["7", "30", "90", "365", "all"];
 export default async function Prices({
@@ -26,21 +27,19 @@ export default async function Prices({
       </Page>
     );
   const period = ranges.includes(param(s.days)) ? param(s.days) : "30";
-  const history = await db.snapshot.findMany({
-    where: {
-      productId: p.slug,
-      createdAt:
-        period === "all"
-          ? undefined
-          : { gte: new Date(new Date().getTime() - Number(period) * 86400000) },
-    },
-    orderBy: { id: "asc" },
-    include: { rate: true, event: { select: { action: true } } },
-  });
+  const page = Math.min(100000, Math.max(1, parseInt(param(s.page)) || 1));
+  const {
+    points: history,
+    records,
+    count,
+  } = await priceHistory(p.slug, period, page);
+  const url = (n: number) =>
+    "?product=" + p.slug + "&days=" + period + "&page=" + n;
   return (
     <Page title="تحلیل قیمت">
       <Demo data={data} />
       <form className="panel actions">
+        <input type="hidden" name="days" value={period} />
         <label>
           محصول
           <select name="product" defaultValue={p.slug}>
@@ -74,9 +73,7 @@ export default async function Prices({
       ) : (
         ["قیمت تومان", "قیمت دلار محصول", "نرخ دلار به تومان"].map(
           (title, i) => {
-            const values = history.map(
-              (h) => [h.toman, h.usd, h.rate.amount][i],
-            );
+            const values = history.map((h) => [h.toman, h.usd, h.amount][i]);
             const low = values.reduce((a, b) => (a.lessThan(b) ? a : b)),
               high = values.reduce((a, b) => (a.greaterThan(b) ? a : b));
             const diff = high.minus(low),
@@ -143,7 +140,7 @@ export default async function Prices({
               </tr>
             </thead>
             <tbody>
-              {history.reverse().map((h) => (
+              {records.map((h) => (
                 <tr key={String(h.id)}>
                   <td>{h.createdAt.toLocaleString("fa-IR")}</td>
                   <td>{h.usd.toString()}</td>
@@ -156,6 +153,19 @@ export default async function Prices({
               ))}
             </tbody>
           </table>
+          <div className="actions">
+            <small>{fa(count)} تغییر ثبت‌شده</small>
+            {page > 1 && (
+              <Link className="pill" href={url(page - 1)}>
+                جدیدتر
+              </Link>
+            )}
+            {page * pageSize < count && (
+              <Link className="pill" href={url(page + 1)}>
+                قدیمی‌تر
+              </Link>
+            )}
+          </div>
         </div>
       )}
     </Page>

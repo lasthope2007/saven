@@ -1,5 +1,6 @@
 import type { Listing } from "@prisma/client";
 import { personal } from "@/lib/actions";
+import Image from "next/image";
 export function ListingForm({ item }: { item?: Listing }) {
   return (
     <form action={personal} className="fields">
@@ -65,13 +66,26 @@ export function ListingForm({ item }: { item?: Listing }) {
         />
       </label>
       <label>
-        تصویر تا ۳ مگابایت
+        تا ۴ تصویر با مجموع حجم ۳ مگابایت
         <input
           type="file"
+          multiple
           name="file"
           accept="image/png,image/webp,image/jpeg"
         />
       </label>
+      {item?.images.map((url, i) => (
+        <label key={url}>
+          <Image
+            unoptimized
+            alt={"تصویر " + (i + 1)}
+            src={url}
+            width={120}
+            height={90}
+          />
+          <input type="checkbox" name="removeImage" value={url} /> حذف تصویر
+        </label>
+      ))}
       <div>
         <p>
           پس از تأیید، این اطلاعات عمومی می‌شوند. فقط نام شهر را بنویسید.

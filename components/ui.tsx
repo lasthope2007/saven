@@ -50,6 +50,13 @@ export function Empty({
 }
 export function Notice({ id }: { id: string }) {
   const messages: Record<string, string> = {
+    limit: "تعداد درخواست‌ها زیاد است. یک ساعت دیگر تلاش کنید.",
+    image:
+      "نوع، تعداد و حجم تصویرها را بررسی کنید. مجموع حجم فایل‌ها باید حداکثر ۳ مگابایت باشد.",
+    specs: "ویژگی‌های محصول را با فیلدهای دسته تطبیق دهید.",
+    incompatible:
+      "قطعات انتخابی ناسازگارند. پیش از انتشار، سیستم را در ابزار اسمبل بررسی کنید.",
+    duplicate: "این شناسه یا نام قبلاً ثبت شده است.",
     saved: "تغییرات ذخیره شد.",
     error: "درخواست انجام نشد. اطلاعات، مجوز و موارد تکراری را بررسی کنید.",
     denied: "شما به این بخش دسترسی ندارید.",
@@ -195,6 +202,15 @@ export function BuildCard({
         <small>انتخاب تحریریه · {s.profile}</small>
         <h3>{s.title}</h3>
         <p>{s.notes}</p>
+        {s.budget && <p>بودجه · {s.budget}</p>}
+        {s.strengths && <p>مزایا · {s.strengths}</p>}
+        {s.limits && <p>محدودیت‌ها · {s.limits}</p>}
+        {s.alternatives && <p>جایگزین‌ها · {s.alternatives}</p>}
+        {s.performance && s.source && (
+          <p>
+            برآورد عملکرد · {s.performance} <bdi>{s.source}</bdi>
+          </p>
+        )}
         <p>{s.items.map((i) => i.product.model).join(" • ")}</p>
         <strong>
           {totals(
@@ -228,8 +244,8 @@ export async function Editorial({ data }: { data: Context }) {
       take: 2,
     }),
     db.category.findMany({
-      where: { products: { some: visible } },
-      include: { products: { where: visible, take: 2 } },
+      where: { products: { some: { status: "PUBLISHED" } } },
+      include: { products: { where: { status: "PUBLISHED" }, take: 2 } },
       take: 30,
     }),
     db.listing.findMany({ where: { status: "APPROVED" }, take: 2 }),
@@ -244,6 +260,7 @@ export async function Editorial({ data }: { data: Context }) {
     <div className="split">
       <section>
         <Title href="/compare">مقایسه‌های پیشنهادی</Title>
+        {!phones.some((c) => c.products.length === 2) && <Empty />}
         {phones
           .filter((c) => c.products.length === 2)
           .slice(0, 3)

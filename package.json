@@ -11,6 +11,8 @@
     "test": "tsx --test tests/*.test.ts",
     "e2e": "playwright test",
     "seed": "tsx prisma/seed.ts",
+    "categories": "tsx prisma/categories.ts",
+    "test:integration": "tsx tests/pricing.integration.ts",
     "bootstrap": "tsx prisma/bootstrap.ts",
     "postinstall": "prisma generate",
     "format": "prettier --write app components lib prisma/*.ts tests"

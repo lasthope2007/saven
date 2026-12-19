@@ -1,5 +1,4 @@
 "use client";
-import { useRouter } from "next/navigation";
 import { useReady } from "./use-ready";
 import { useState } from "react";
 async function call(path: string, body: object) {
@@ -12,7 +11,6 @@ async function call(path: string, body: object) {
   return r.json();
 }
 export function SignOut() {
-  const router = useRouter();
   const [error, set] = useState(false);
   return (
     <>
@@ -21,8 +19,7 @@ export function SignOut() {
         onClick={() =>
           call("sign-out", {})
             .then(() => {
-              router.replace("/");
-              router.refresh();
+              location.replace(location.origin);
             })
             .catch(() => set(true))
         }
@@ -50,7 +47,6 @@ export function Login({
   token: string;
   forgot: boolean;
 }) {
-  const router = useRouter();
   const ready = useReady();
   const [mode, set] = useState(token ? "reset" : forgot ? "forgot" : "login"),
     [msg, show] = useState(""),
@@ -70,8 +66,8 @@ export function Login({
           password,
           callbackURL: "/account",
         });
-        router.replace("/account");
-        router.refresh();
+        // A session change must also invalidate the shared account header.
+        location.replace(new URL("/account", location.origin));
       }
       if (mode === "signup") {
         await call("sign-up/email", {
@@ -93,6 +89,7 @@ export function Login({
       }
       if (mode === "reset") {
         await call("reset-password", { token, newPassword: password });
+        window.history.replaceState(null, "", "/login");
         set("login");
         show("رمز تغییر کرد. وارد حساب شوید.");
       }

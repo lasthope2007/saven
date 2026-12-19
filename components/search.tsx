@@ -5,7 +5,9 @@ import Link from "next/link";
 export function SearchBox({ initial = "" }: { initial?: string }) {
   const [q, set] = useState(initial),
     [focus, show] = useState(false),
-    [items, fill] = useState<{ name: string; slug: string }[]>([]);
+    [items, fill] = useState<{ name: string; href: string; kind: string }[]>(
+      [],
+    );
   useEffect(() => {
     if (!focus || !q.trim()) return;
     const controller = new AbortController();
@@ -33,7 +35,20 @@ export function SearchBox({ initial = "" }: { initial?: string }) {
         if (!e.currentTarget.contains(e.relatedTarget)) show(false);
       }}
       onKeyDown={(e) => {
-        if (e.key === "Escape") show(false);
+        const input = e.currentTarget.querySelector("input");
+        if (e.key === "Escape") {
+          input?.focus();
+          show(false);
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          const links = [...e.currentTarget.querySelectorAll("a")];
+          if (!links.length) return;
+          e.preventDefault();
+          const index = links.findIndex((a) => a === document.activeElement);
+          const next = index + (e.key === "ArrowDown" ? 1 : -1);
+          if (next < 0 || next >= links.length) input?.focus();
+          else links[next].focus();
+        }
       }}
     >
       <button className="primary">جستجو</button>
@@ -52,10 +67,15 @@ export function SearchBox({ initial = "" }: { initial?: string }) {
       />
       <Search />
       {focus && q && items.length > 0 && (
-        <div className="dropdown">
-          {items.map((p) => (
-            <Link href={"/products/" + p.slug} key={p.slug}>
-              {p.name}
+        <div className="dropdown max-h-80 overflow-y-auto">
+          {items.map((p, i) => (
+            <Link
+              prefetch={false}
+              href={p.href}
+              key={p.href + i}
+              onClick={() => show(false)}
+            >
+              <small className="ml-3">{p.kind}</small> <bdi>{p.name}</bdi>
             </Link>
           ))}
         </div>

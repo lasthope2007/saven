@@ -13,11 +13,11 @@ export const publicSet = {
   ownerId: null,
   kind: "BUILD" as const,
   status: "PUBLISHED" as const,
-  items: { every: { product: visible } },
+  items: { some: {}, every: { product: { status: "PUBLISHED" as const } } },
 };
 export const publicPick = {
   status: "PUBLISHED" as const,
-  OR: [{ product: visible }, { build: publicSet }],
+  OR: [{ product: { status: "PUBLISHED" as const } }, { build: publicSet }],
 };
 export const setItems = {
   items: { include: { product: true }, orderBy: { position: "asc" as const } },

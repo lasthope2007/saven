@@ -9,6 +9,11 @@ export async function GET(
   const u = await current();
   const ok =
     u?.role === "SUPER_ADMIN" ||
+    (u?.role === "MODERATOR" &&
+      (await db.listing.findFirst({
+        where: { images: { has: url } },
+        select: { id: true },
+      }))) ||
     (await db.product.findFirst({
       where: { ...visible, images: { has: url } },
     })) ||
@@ -18,10 +23,7 @@ export async function GET(
     (await db.listing.findFirst({
       where: {
         images: { has: url },
-        OR: [
-          { status: "APPROVED" },
-          ...(u ? [u.role === "MODERATOR" ? {} : { userId: u.id }] : []),
-        ],
+        OR: [{ status: "APPROVED" }, ...(u ? [{ userId: u.id }] : [])],
       },
     }));
   if (!ok) return new Response(null, { status: 404 });
