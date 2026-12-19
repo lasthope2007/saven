@@ -41,3 +41,9 @@ Files include lib/history.ts, app/prices/page.tsx, components/ui.tsx, tests/hist
 PARTIALLY FIXED P1-01/03. Sensitive writes need recent authentication. Configured hosted cookies, Vercel address handling and shared search quotas. VERIFIED P1-02 local role matrix, PostgreSQL write controls and Chrome account journey with real Studio forms for a second account. MFA is not active. Hosted verification remains BLOCKED.
 
 Files include lib/auth.ts, lib/studio.ts, lib/rules.ts, app/api/search/route.ts, tests/journey.spec.ts, tests/core.test.ts, lib/write-limit.ts, components/ui.tsx, docs/production-hardening/SECURITY-REVIEW.md. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.
+
+## 8 · Validate image formats and centralize media storage access
+
+VERIFIED local P1-04 limits, resized WebP, decoded type matching and QA transaction rollback. Thirteen unit tests passed. Added pending-to-approved visitor checks for the combined Chrome run. Hosted multipart, retention policy and storage costs require operations review.
+
+Files include lib/media.ts, app/media/[id]/route.ts, tests/media.test.ts, tests/pricing.integration.ts, tests/journey.spec.ts, docs/production-hardening/DATABASE-RELEASE.md. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.

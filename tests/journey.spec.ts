@@ -159,6 +159,8 @@ test("verified account, saved sets, moderation and studio pricing", async ({
     where: { userId: u.id, status: "PENDING" },
   });
   expect(listing.images).toHaveLength(2);
+  const visitor = await browser.newContext();
+  expect((await visitor.request.get(listing.images[0])).status()).toBe(404);
   expect((await page.request.get(listing.images[0])).ok()).toBeTruthy();
   await page.goto("/community");
   await expect(page.locator("main")).not.toContainText(email);
@@ -175,6 +177,10 @@ test("verified account, saved sets, moderation and studio pricing", async ({
   ).toBe("APPROVED");
   await page.goto("/community");
   await expect(page.locator("main")).toContainText(email);
+  const visibleImage = await visitor.request.get(listing.images[0]);
+  expect(visibleImage.status()).toBe(200);
+  expect(visibleImage.headers()["cache-control"]).toContain("no-store");
+  await visitor.close();
   await expect(
     changePrices(u.id, randomUUID(), { rate: "1" }),
   ).rejects.toThrow();

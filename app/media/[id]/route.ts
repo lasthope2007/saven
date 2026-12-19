@@ -1,5 +1,6 @@
 import { db, visible } from "@/lib/db";
 import { current } from "@/lib/auth";
+import { readMedia } from "@/lib/media";
 export async function GET(
   _: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -16,18 +17,21 @@ export async function GET(
       }))) ||
     (await db.product.findFirst({
       where: { ...visible, images: { has: url } },
+      select: { slug: true },
     })) ||
     (await db.article.findFirst({
       where: { image: url, status: "PUBLISHED" },
+      select: { slug: true },
     })) ||
     (await db.listing.findFirst({
       where: {
         images: { has: url },
         OR: [{ status: "APPROVED" }, ...(u ? [{ userId: u.id }] : [])],
       },
+      select: { id: true },
     }));
   if (!ok) return new Response(null, { status: 404 });
-  const img = await db.media.findUnique({ where: { id } });
+  const img = await readMedia(db, id);
   return img
     ? new Response(img.data, {
         headers: {

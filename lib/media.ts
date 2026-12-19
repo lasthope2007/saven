@@ -1,8 +1,9 @@
 import sharp from "sharp";
 import type { Prisma } from "@prisma/client";
+export const uploadBytes = 3_000_000;
 async function encode(file: File) {
   if (
-    file.size > 3000000 ||
+    file.size > uploadBytes ||
     !["image/png", "image/webp", "image/jpeg"].includes(file.type)
   )
     throw Error("image");
@@ -12,6 +13,7 @@ async function encode(file: File) {
   const meta = await img.metadata();
   if (
     !["jpeg", "webp", "png"].includes(meta.format) ||
+    file.type !== "image/" + meta.format ||
     (meta.pages && meta.pages > 1)
   )
     throw Error("image");
@@ -34,11 +36,21 @@ export async function prepareFiles(f: FormData, max = 1) {
   const files = f
     .getAll("file")
     .filter((file): file is File => file instanceof File && file.size > 0);
-  if (files.length > max || files.reduce((n, x) => n + x.size, 0) > 3000000)
+  if (files.length > max || files.reduce((n, x) => n + x.size, 0) > uploadBytes)
     throw Error("image");
   const images: Uint8Array<ArrayBuffer>[] = [];
-  for (const file of files) images.push(await encode(file));
+  try {
+    for (const file of files) images.push(await encode(file));
+  } catch {
+    throw Error("image");
+  }
   return images;
+}
+export async function readMedia(
+  tx: Pick<Prisma.TransactionClient, "media">,
+  id: string,
+) {
+  return tx.media.findUnique({ where: { id }, select: { data: true } });
 }
 export async function storeFiles(
   tx: Prisma.TransactionClient,

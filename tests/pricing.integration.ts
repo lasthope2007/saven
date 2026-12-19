@@ -5,6 +5,7 @@ import { applyPrices, changePrices } from "../lib/pricing";
 import { toman } from "../lib/money";
 import { priceHistory } from "../lib/history";
 import { withinLimit } from "../lib/write-limit";
+import { storeFiles, readMedia, discardFiles } from "../lib/media";
 async function main() {
   const url = new URL(process.env.DATABASE_URL!);
   if (
@@ -18,6 +19,22 @@ async function main() {
   await assert.rejects(assertCleanCatalog(), /Demo data/);
   assert.equal(await demoMode(), true);
   assert.equal(await preventIndexing(), true);
+  let mediaId = "";
+  await assert.rejects(
+    db.$transaction(async (tx) => {
+      const urls = await storeFiles(tx, [
+        new Uint8Array([1]),
+        new Uint8Array([2]),
+      ]);
+      mediaId = urls[0].slice(7);
+      assert.ok(await readMedia(tx, mediaId));
+      await discardFiles(tx, [urls[1]]);
+      assert.equal(await readMedia(tx, urls[1].slice(7)), null);
+      throw Error("media rollback");
+    }),
+    /media rollback/,
+  );
+  assert.equal(await readMedia(db, mediaId), null);
   await db.user.create({
     data: {
       id,
