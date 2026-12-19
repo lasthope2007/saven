@@ -67,13 +67,14 @@ button:hover {
   color: var(--blue);
 }
 :focus-visible {
-  outline: 3px solid #4693ff;
+  outline: 3px solid var(--blue);
   outline-offset: 3px;
 }
 .skip {
   position: absolute;
   top: -100px;
   background: white;
+  color: #0c2054;
   z-index: 90;
 }
 .skip:focus {
@@ -358,14 +359,14 @@ nav.expanded {
 }
 .primary,
 .categories > a:first-child {
-  background: linear-gradient(115deg, #4fa4ff, #0658f5);
+  background: linear-gradient(115deg, #2365d8, #0658f5);
   color: white;
   box-shadow: 0 6px 16px -5px #0f60f87a;
 }
 .primary:hover,
 .categories > a:first-child:hover {
   color: white;
-  filter: brightness(1.06);
+  filter: brightness(1.03);
 }
 .shortcuts {
   display: grid;

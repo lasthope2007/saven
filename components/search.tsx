@@ -1,8 +1,9 @@
 "use client";
 import { Search } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId } from "react";
 import Link from "next/link";
 export function SearchBox({ initial = "" }: { initial?: string }) {
+  const list = useId();
   const [q, set] = useState(initial),
     [focus, show] = useState(false),
     [items, fill] = useState<{ name: string; href: string; kind: string }[]>(
@@ -57,6 +58,7 @@ export function SearchBox({ initial = "" }: { initial?: string }) {
         name="q"
         value={q}
         aria-label="جستجو"
+        aria-controls={focus && q && items.length ? list : undefined}
         placeholder="دنبال چه محصولی هستی؟"
         onChange={(e) => {
           set(e.target.value);
@@ -66,8 +68,13 @@ export function SearchBox({ initial = "" }: { initial?: string }) {
         onFocus={() => show(true)}
       />
       <Search />
+      <span className="sr-only" role="status">
+        {focus && q && items.length > 0
+          ? items.length + " پیشنهاد، با کلیدهای بالا و پایین انتخاب کنید"
+          : ""}
+      </span>
       {focus && q && items.length > 0 && (
-        <div className="dropdown max-h-80 overflow-y-auto">
+        <div id={list} className="dropdown max-h-80 overflow-y-auto">
           {items.map((p, i) => (
             <Link
               prefetch={false}

@@ -15,6 +15,50 @@ test.beforeAll(async () => {
     throw Error("Use isolated local saven_qa with demo seed");
 });
 test.afterAll(() => db.$disconnect());
+test("RTL keyboard, menus, search, themes and responsive widths", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".skip")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main")).toBeFocused();
+  const menu = page.getByRole("button", { name: "فهرست", exact: true });
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  const search = page.locator("main input[name=q]").first();
+  await search.fill("iphone");
+  await expect(page.locator(".search .dropdown a").first()).toBeVisible();
+  await search.press("ArrowDown");
+  await expect(page.locator(".search .dropdown a").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(search).toBeFocused();
+  for (const width of [390, 830, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const mode of ["dark", "light"]) {
+      await page.locator("button.mode").click();
+      await expect(page.locator("html")).toHaveAttribute("data-mode", mode);
+      expect(
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <= innerWidth &&
+            document.documentElement.dir === "rtl" &&
+            getComputedStyle(document.querySelector("button.mode")!)
+              .transitionDuration === "0s",
+        ),
+      ).toBeTruthy();
+    }
+  }
+  await page.goto("/prices?product=missing-qa-slug");
+  await expect(page.locator("main")).toContainText("در دسترس نیست");
+  await expect(page.locator("main svg[role=img]")).toHaveCount(0);
+});
 test("visitor searches, compares, builds and views mobile pages", async ({
   page,
 }) => {

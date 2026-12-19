@@ -57,7 +57,12 @@ export function Header({ user, studio }: { user?: string; studio: boolean }) {
     <header
       ref={ref}
       onKeyDown={(e) => {
-        if (e.key === "Escape") set("");
+        if (e.key === "Escape" && open) {
+          ref.current
+            ?.querySelector<HTMLButtonElement>("button[aria-expanded=true]")
+            ?.focus();
+          set("");
+        }
       }}
       onClick={(e) => {
         if ((e.target as Element).closest("a")) set("");
@@ -78,7 +83,10 @@ export function Header({ user, studio }: { user?: string; studio: boolean }) {
           <small>Smart Tech. Better Choice.</small>
         </span>
       </Link>
-      <nav className={open === "menu" ? "expanded" : ""}>
+      <nav
+        aria-label="پیمایش اصلی"
+        className={open === "menu" ? "expanded" : ""}
+      >
         {nav.map(([title, url, I]) => (
           <div key={url} className={path === url ? "active" : ""}>
             {url === "/more" || url === "/products" ? (

@@ -47,3 +47,9 @@ Files include lib/auth.ts, lib/studio.ts, lib/rules.ts, app/api/search/route.ts,
 VERIFIED local P1-04 limits, resized WebP, decoded type matching and QA transaction rollback. Thirteen unit tests passed. Added pending-to-approved visitor checks for the combined Chrome run. Hosted multipart, retention policy and storage costs require operations review.
 
 Files include lib/media.ts, app/media/[id]/route.ts, tests/media.test.ts, tests/pricing.integration.ts, tests/journey.spec.ts, docs/production-hardening/DATABASE-RELEASE.md. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.
+
+## 9 · Improve contrast and keyboard navigation across both themes
+
+PARTIALLY FIXED accessibility. Fourteen tests passed. Chrome verified RTL, skip link, menu focus return, search keys, reduced transitions, invalid history and both themes at 390/830/1440. Calculated normal-text gradient endpoint and status contrast pass. Real assistive technology and manual device signoff remain outstanding.
+
+Files include app/style.css, app/planner.css, components/search.tsx, tests/journey.spec.ts, tests/contrast.test.ts, components/header.tsx, app/layout.tsx. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.

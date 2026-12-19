@@ -48,7 +48,9 @@ export default async function Layout({
         </a>
         <div className="wrap">
           <Header user={user?.name} studio={!!user && user.role !== "USER"} />
-          <main id="main">{children}</main>
+          <main id="main" tabIndex={-1}>
+            {children}
+          </main>
           <footer>
             <strong>ساون</strong>
             <Link href="/about">درباره ما</Link>

@@ -46,13 +46,22 @@
   padding: 6px;
 }
 .ok {
-  color: #16815f;
+  color: #096445;
 }
 .bad {
-  color: #e0464b;
+  color: #ad2631;
 }
 .warn {
-  color: #ce7816;
+  color: #8b4800;
+}
+[data-mode="dark"] .ok {
+  color: #70ecc4;
+}
+[data-mode="dark"] .bad {
+  color: #ff969d;
+}
+[data-mode="dark"] .warn {
+  color: #ffc46e;
 }
 @media (max-width: 700px) {
   .hero {
