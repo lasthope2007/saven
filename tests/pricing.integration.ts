@@ -3,6 +3,8 @@ import { strict as assert } from "node:assert";
 import { db } from "../lib/db";
 import { changePrices } from "../lib/pricing";
 import { toman } from "../lib/money";
+import { priceHistory } from "../lib/history";
+import { withinLimit } from "../lib/write-limit";
 async function main() {
   const url = new URL(process.env.DATABASE_URL!);
   if (
@@ -69,10 +71,20 @@ async function main() {
       ).toman.toString(),
       old.toman.toString(),
     );
+    const history = await priceHistory(slug, "7", 1);
+    assert.ok(history.count >= 2);
+    assert.equal(history.points.at(-1)?.usd.toString(), usd);
+    assert.equal(history.points.at(-1)?.amount.toString(), rate);
+    assert.equal(history.records[0].eventId, event);
+    const allowed = await Promise.all(
+      Array.from({ length: 11 }, () => withinLimit(id, "listing")),
+    );
+    assert.equal(allowed.filter(Boolean).length, 10);
     console.log(
       "Concurrent retry, historical price, transactional rollback and USD update passed.",
     );
   } finally {
+    await db.writeWindow.deleteMany({ where: { key: "listing:" + id } });
     await db.user.delete({ where: { id } });
   }
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { administer, previewCsv } from "@/lib/studio";
 import { useReady } from "./use-ready";
+const normalizeLines = (text: string) => text.replace(/\r\n?/g, "\n");
 export function Csv({ event }: { event: string }) {
   const [state, check, busy] = useActionState(previewCsv, {
     error: "",
@@ -44,7 +45,7 @@ export function Csv({ event }: { event: string }) {
         </button>
       </form>
       <p role="status">{state.error}</p>
-      {state.raw && state.raw === input && (
+      {state.raw && normalizeLines(state.raw) === normalizeLines(input) && (
         <form action={administer}>
           <input type="hidden" name="op" value="csv" />
           <input type="hidden" name="event" value={event} />

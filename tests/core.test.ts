@@ -9,6 +9,20 @@ import {
 } from "../lib/rules";
 import { money, toman, totals, sumUSD } from "../lib/money";
 import { parseSpecs, csv } from "../lib/validate";
+import { categories } from "../lib/categories";
+import { slots } from "../lib/rules";
+test("fresh installation provides category-specific fields without products", () => {
+  assert.equal(categories.length, new Set(categories.map((c) => c.slug)).size);
+  for (const id of Object.keys(slots))
+    assert.ok(categories.find((c) => c.slug === id)?.fields.usage);
+  for (const cat of categories)
+    assert.ok(Object.values(cat.fields).every(Boolean));
+  assert.ok(categories.find((c) => c.slug === "cpu")?.fields.socket);
+  assert.equal(
+    categories.find((c) => c.slug === "phone")?.fields.socket,
+    undefined,
+  );
+});
 const cpu: Part = {
   name: "cpu",
   slug: "cpu",

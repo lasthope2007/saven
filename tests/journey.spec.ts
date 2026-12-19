@@ -60,12 +60,23 @@ test("visitor searches, compares, builds and views mobile pages", async ({
   }
   await page.goto("/studio");
   await expect(page).toHaveURL(/login/);
+  await page.goto("/products?category=laptop&spec=ram&value=16&sort=low");
+  await expect(page.locator(".card").first()).toContainText("Lenovo");
+  await page.goto(
+    "/advisor?category=laptop&profile=" +
+      encodeURIComponent("برنامه‌نویسی") +
+      "&budget=60000000&need=16",
+  );
+  await expect(page.locator(".card").first()).toContainText("Lenovo");
+  const groups = await (await page.request.get("/api/search?q=Apple")).json();
+  expect(groups.some((i: { kind: string }) => i.kind === "برند")).toBeTruthy();
+  expect(groups.some((i: { kind: string }) => i.kind === "محصول")).toBeTruthy();
 });
 test("verified account, saved sets, moderation and studio pricing", async ({
   page,
 }) => {
-  const email = randomUUID() + "@example.com",
-    password = randomUUID();
+  const email = randomUUID() + "@example.com";
+  let password = randomUUID();
   await page.goto("/login");
   await page.getByRole("button", { name: "ثبت‌نام", exact: true }).click();
   await page.locator("input[name=name]").fill("QA User");
@@ -76,7 +87,7 @@ test("verified account, saved sets, moderation and studio pricing", async ({
   };
   await login();
   await expect(page.locator("main [role=status]")).toContainText("تأیید حساب");
-  const message = JSON.parse(await readFile(".local/last-mail.json", "utf8"));
+  const message = JSON.parse(await readFile(".local/qa-mail.json", "utf8"));
   expect(message.to).toEqual(email);
   if (new URL(message.url).origin !== "http://localhost:3117")
     throw Error("Check QA origin");
@@ -84,9 +95,40 @@ test("verified account, saved sets, moderation and studio pricing", async ({
   await page.goto("/login");
   await login();
   await expect(page).toHaveURL(/account/);
+  await expect(page.locator("header")).toContainText("QA User");
   const u = await db.user.findUniqueOrThrow({
     where: { email, emailVerified: true },
   });
+  await page.goto("/login?mode=forgot");
+  await page.locator("main [name=email]").fill(email);
+  await page.locator("main form button").click();
+  await expect(page.locator("main [role=status]")).toContainText(
+    "پیوند بازیابی",
+  );
+  const recovery = JSON.parse(await readFile(".local/qa-mail.json", "utf8"));
+  expect(recovery.to).toEqual(email);
+  if (new URL(recovery.url).origin !== "http://localhost:3117")
+    throw Error("Check QA origin");
+  await page.goto(recovery.url);
+  password = randomUUID();
+  await page.locator("main [name=password]").fill(password);
+  await page.locator("main form button").click();
+  await expect(page.locator("main [role=status]")).toContainText(
+    "رمز تغییر کرد",
+  );
+  expect(await db.session.count({ where: { userId: u.id } })).toBe(0);
+  await login();
+  await expect(page).toHaveURL(/account/);
+  await page.goto("/products/iphone-14-pro");
+  await page
+    .getByRole("button", { name: "ذخیره محصول", exact: true })
+    .first()
+    .click();
+  await expect(page.locator("main .heart").first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(await db.saved.count({ where: { userId: u.id } })).toBe(1);
   await page.goto("/studio");
   await expect(page).toHaveURL(/denied/);
   for (const path of [
@@ -103,15 +145,20 @@ test("verified account, saved sets, moderation and studio pricing", async ({
     title: email,
     city: "تهران",
     parts: "Ryzen 5",
-    description: "توضیح آزمایشی",
+    description: "توضیح آزمایشی ".repeat(18),
     contact: "https://example.com/",
   }))
     await form.locator("[name=" + name + "]").fill(value);
+  await form
+    .locator("[name=file]")
+    .setInputFiles(["public/0.webp", "public/3.webp"]);
   await form.locator("button").click();
   await expect(page).toHaveURL(/pending/);
   const listing = await db.listing.findFirstOrThrow({
     where: { userId: u.id, status: "PENDING" },
   });
+  expect(listing.images).toHaveLength(2);
+  expect((await page.request.get(listing.images[0])).ok()).toBeTruthy();
   await page.goto("/community");
   await expect(page.locator("main")).not.toContainText(email);
   await db.user.update({ where: { id: u.id }, data: { role: "MODERATOR" } });
@@ -172,6 +219,53 @@ test("verified account, saved sets, moderation and studio pricing", async ({
     ).toBe(true);
     await page.goto("/prices?product=" + productId);
     await expect(page.locator("main svg[role=img]")).toHaveCount(3);
+    await page.goto("/studio?tab=products");
+    const editor = page.locator("main form").first();
+    const slug = "qa-" + randomUUID();
+    await editor.locator("[name=slug]").fill(slug);
+    await editor.locator("[name=name]").fill(slug);
+    await editor.locator("[name=model]").fill("Staging model");
+    await editor.locator("[name=brandId]").selectOption({ index: 1 });
+    await editor.locator("[name=categoryId]").selectOption("phone");
+    await editor.locator('[name="spec.screen"]').fill("QA");
+    await editor.locator("[name=summary]").fill("مشخصات تستی ".repeat(22));
+    await editor.locator("button").click();
+    await expect(page).toHaveURL(/notice=saved/);
+    const draft = await db.product.findUniqueOrThrow({ where: { slug } });
+    expect(draft.status).toBe("DRAFT");
+    expect(draft.specs).toEqual({ screen: "QA" });
+    expect(
+      await (await page.request.get("/api/search?q=" + slug)).json(),
+    ).toEqual([]);
+    await page.goto("/studio?tab=products&id=" + slug);
+    await editor.locator("[name=status]").selectOption("PUBLISHED");
+    await expect(editor.locator("select[name=categoryId]")).toBeEnabled();
+    await expect(editor.locator("select[name=categoryId]")).toHaveValue(
+      "phone",
+    );
+    await editor.locator('[name="confirm"]').check();
+    await editor.locator("button").click();
+    await expect(page).toHaveURL(/notice=saved/);
+    expect(
+      (await (await page.request.get("/api/search?q=" + slug)).json())[0].name,
+    ).toBe(slug);
+    await page.goto("/studio?tab=csv");
+    await page.locator("main textarea").fill("slug,usd\n" + slug + ",9.99");
+    await page.getByText("پیش‌نمایش", { exact: true }).click();
+    await page.locator("main [name=confirm]").check();
+    await page.getByText("ثبت گروهی", { exact: true }).click();
+    await expect(page).toHaveURL(/notice=saved/);
+    expect(
+      (await db.product.findUniqueOrThrow({ where: { slug } })).usd?.toString(),
+    ).toBe("9.99");
+    await page.goto("/studio?tab=products&id=" + slug);
+    await editor.locator("[name=status]").selectOption("ARCHIVED");
+    await editor.locator('[name="confirm"]').check();
+    await editor.locator("button").click();
+    await expect(page).toHaveURL(/notice=saved/);
+    expect(
+      await (await page.request.get("/api/search?q=" + slug)).json(),
+    ).toEqual([]);
     for (const tab of [
       "home",
       "categories",
