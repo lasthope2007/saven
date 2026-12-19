@@ -1,0 +1,53 @@
+name: SAVEN checks
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SAVEN_ENV: local
+      BETTER_AUTH_URL: http://localhost:3117
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verify against isolated PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export PATH="$(pg_config --bindir):$PATH"
+          export BETTER_AUTH_SECRET="$(openssl rand -hex 32)"
+          pg_pass="$(openssl rand -hex 24)"
+          printf '%s\n' "$pg_pass" > "$RUNNER_TEMP/qa-key"
+          initdb -D "$RUNNER_TEMP/qa-db" -U savenqa --no-locale -E UTF8 -A scram-sha-256 --pwfile="$RUNNER_TEMP/qa-key"
+          pg_ctl -D "$RUNNER_TEMP/qa-db" -l "$RUNNER_TEMP/qa-pg.log" -o "-h 127.0.0.1 -p 15447" start
+          base="postgresql://savenqa:$pg_pass@127.0.0.1:15447/postgres?schema="
+          export DATABASE_URL="${base}saven_install_qa_1"
+          export DIRECT_URL="$DATABASE_URL"
+          npx prisma validate
+          npm run typecheck
+          npm run lint
+          npm test
+          npm run build
+          export SAVEN_QA=1 LOCAL_MAIL=yes ALLOW_LOCAL_SEED=yes
+          npx prisma migrate deploy
+          npx tsx tests/install.integration.ts
+          export DATABASE_URL="${base}saven_qa"
+          export DIRECT_URL="$DATABASE_URL"
+          npx prisma migrate deploy
+          npm run seed
+          npm run test:integration
+          npm run dev -- --hostname 127.0.0.1 --port 3117 > "$RUNNER_TEMP/qa-next.log" 2>&1 &
+          curl --fail --retry 20 --retry-connrefused --retry-delay 2 --silent -o /dev/null http://127.0.0.1:3117/
+          npm run e2e

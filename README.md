@@ -92,7 +92,13 @@ Create a clean [Neon database](https://neon.com/docs/guides/prisma) and keep pre
 
 ## Before launch
 
-The local catalog is illustrative. Review all production content, privacy and terms text, and support information. Run provider, backup and restore, accessibility, and load checks against staging. The planner still loads the eligible catalog, and some Studio editors load complete option lists. Before a large import, benchmark these queries and consider server-side search and object storage. Studio provides named specification inputs and Markdown article editing. Product cards support Toman or dual USD and Toman display.
+The local catalog is illustrative. Review all production content, privacy and terms text, and support information. Run provider, backup and restore, accessibility and load checks against staging. The planner now searches by name, model or identifier and displays up to 12 options per category alongside selections. Studio paginates editor lists and retains selected pick references. Benchmark reference lists, Advisor scans, storage and FX history before a large import.
+
+Studio settings accept two distinct published product slugs in one category separated by an ASCII comma for the featured homepage comparison. Published build recommendations receive priority. Administering users, settings, prices and CSV changes requires a sign-in within the last 30 minutes.
+
+Published desktop builds require a processor, motherboard, RAM, case, power supply, storage and graphics. For integrated graphics, record the CPU field `integrated` as `yes` or `بله`. Add this field in Studio for existing category definitions if needed. Advisor only recommends complete, priced configurations with resolved checks. Product ranking weighs normalized category specifications at 65% and remaining budget at 35%, with an optional double-weighted priority. This heuristic does not predict performance. Unit-aware comparisons use decimal conversion between TB and GB or kilograms and grams.
+
+Follow the [release report](docs/production-hardening/FINAL-RELEASE-REPORT.md) and [database guide](docs/production-hardening/DATABASE-RELEASE.md). Run `npm run release:check` after provisioning and content review, before opening access. Local verification uses the current test suite. The original implementation audit below records the earlier baseline.
 
 See [the implementation audit](IMPLEMENTATION.md) for scope and verification details.
 
