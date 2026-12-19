@@ -239,6 +239,32 @@ test("verified account, saved sets, moderation and studio pricing", async ({
   await page.goto("/studio?tab=prices");
   await expect(page.locator("main")).not.toContainText("نرخ فعلی");
   const review = page.locator("main .panel").filter({ hasText: email }).first();
+  const decide = async (state: "REJECTED" | "CHANGES" | "ARCHIVED") => {
+    await page.goto("/studio?tab=moderate&listing=" + listing.id);
+    await review.locator("select").selectOption(state);
+    await review.locator("[name=feedback]").fill("QA " + state);
+    await review.locator("[name=confirm]").check();
+    await review.locator("button").click();
+    await expect(page).toHaveURL(/notice=saved/);
+    expect(
+      (await db.listing.findUniqueOrThrow({ where: { id: listing.id } }))
+        .status,
+    ).toBe(state);
+  };
+  for (const state of ["CHANGES", "REJECTED"] as const) {
+    await decide(state);
+    await page.goto("/account");
+    await expect(page.getByText("QA " + state, { exact: true })).toBeVisible();
+    await page.locator("main details summary").first().click();
+    await page.locator("main details form button").first().click();
+    await expect(page).toHaveURL(/notice=pending/);
+    expect(
+      (await db.listing.findUniqueOrThrow({ where: { id: listing.id } }))
+        .status,
+    ).toBe("PENDING");
+    expect((await visitor.request.get(listing.images[0])).status()).toBe(404);
+  }
+  await page.goto("/studio?tab=moderate&listing=" + listing.id);
   await review.locator("select").selectOption("APPROVED");
   await review.locator("input[type=checkbox]").check();
   await review.locator("button").click();
@@ -324,6 +350,27 @@ test("verified account, saved sets, moderation and studio pricing", async ({
           },
         }),
       ).toBe(3);
+      await member.goto("/community?listing=" + listing.id);
+      await member.locator("article summary").click();
+      await member.locator("article [name=reason]").fill("QA listing review");
+      await member.locator("article button").click();
+      await expect(member).toHaveURL(/notice=sent/);
+      const report = await db.report.findFirstOrThrow({
+        where: { listingId: listing.id, userId: account.id, resolved: false },
+      });
+      await page.goto("/studio?tab=reports");
+      const resolution = page.locator("main form").filter({ hasText: email });
+      await resolution.locator("[name=confirm]").check();
+      await resolution.locator("button").click();
+      await expect(page).toHaveURL(/notice=saved/);
+      expect(
+        (await db.report.findUniqueOrThrow({ where: { id: report.id } }))
+          .resolved,
+      ).toBe(true);
+      await decide("ARCHIVED");
+      await member.goto("/community?listing=" + listing.id);
+      await expect(member.locator("main")).not.toContainText(email);
+      expect((await member.request.get(listing.images[0])).status()).toBe(404);
     } finally {
       await member.close();
     }

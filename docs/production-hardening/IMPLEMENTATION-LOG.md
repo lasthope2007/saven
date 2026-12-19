@@ -71,3 +71,9 @@ Files include lib/metrics.ts, tests/metrics.test.ts, lib/rules.ts, components/pl
 FIXED P2-03. Studio validates the featured pair. Published build picks take precedence. Product and article social previews, structured data, pagination and sitemap filters updated. Nineteen tests, Prisma validation, schema comparison, fresh migration and installation, QA pricing and all three Chrome journeys passed. Combined npm build passed in the isolated copy. Public indexing and provider behavior remain BLOCKED.
 
 Files include lib/discovery.ts, tests/discovery.test.ts, lib/studio.ts, app/studio/page.tsx, components/ui.tsx, app/products/page.tsx, app/[section]/page.tsx, app/products/[slug]/page.tsx, app/articles/[slug]/page.tsx, tests/journey.spec.ts, app/sitemap.ts. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.
+
+## Final verification
+
+VERIFIED two complete single-worker Playwright runs. Extended tests/journey.spec.ts for revision requests, rejection, resubmission, reporting, resolution and archival. The final run passed all three journeys in 3.9 minutes. TypeScript, ESLint, all nineteen unit tests and diff checks passed. Reviewed the CI workflow and parsed its YAML locally. Remote CI execution remains BLOCKED.
+
+VERIFIED eleven local production-mode requests and a PostgreSQL backup restored into a new QA database with matching aggregate checks. See TEST-RESULTS.md for details and limitations. No existing database was reset or deleted.
