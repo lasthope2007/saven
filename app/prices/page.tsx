@@ -2,7 +2,9 @@ import Link from "next/link";
 import { db, param, visible, type Query } from "@/lib/db";
 import { context, Page, Demo, Empty } from "@/components/ui";
 import { date, fa, price } from "@/lib/money";
-import { pageSize, priceHistory } from "@/lib/history";
+import { pageSize, priceHistory, historySelection } from "@/lib/history";
+import { current } from "@/lib/auth";
+import { slug } from "@/lib/validate";
 export const metadata = { title: "تحلیل قیمت" };
 const ranges = ["7", "30", "90", "365", "all"];
 export default async function Prices({
@@ -15,15 +17,29 @@ export default async function Prices({
     context(),
     db.product.findMany({
       where: visible,
-      select: { slug: true, name: true, usd: true },
+      select: { slug: true, name: true, usd: true, status: true },
       orderBy: { name: "asc" },
     }),
   ]);
-  const p = products.find((i) => i.slug === param(s.product)) || products[0];
+  let p = historySelection(s.product, products);
+  const requested = slug.safeParse(s.product);
+  if (!p && requested.success && (await current())?.role === "SUPER_ADMIN") {
+    const archived = await db.product.findFirst({
+      where: { slug: requested.data, status: "ARCHIVED" },
+      select: { slug: true, name: true, usd: true, status: true },
+    });
+    if (archived) {
+      products.unshift(archived);
+      p = archived;
+    }
+  }
   if (!p)
     return (
       <Page title="تحلیل قیمت">
-        <Empty />
+        <Empty>محصول مورد نظر در دسترس نیست یا بایگانی شده است.</Empty>
+        <Link className="pill" href="/prices">
+          مشاهده فهرست قیمت‌ها
+        </Link>
       </Page>
     );
   const period = ranges.includes(param(s.days)) ? param(s.days) : "30";
@@ -53,7 +69,12 @@ export default async function Prices({
         <button className="primary">نمایش روند</button>
       </form>
       <h2>
-        {p.name} · {price(p.usd, data.rate)}
+        {p.name} ·{" "}
+        {p.status === "ARCHIVED"
+          ? "بایگانی‌شده · فقط سوابق"
+          : p.status === "UNAVAILABLE"
+            ? "ناموجود · فقط سوابق"
+            : price(p.usd, data.rate)}
       </h2>
       <div className="actions">
         {ranges.map((key, i) => (

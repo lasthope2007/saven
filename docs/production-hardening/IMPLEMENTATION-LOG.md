@@ -29,3 +29,9 @@ Files include lib/rules.ts, lib/categories.ts, lib/studio.ts, app/[section]/page
 FIXED P1-06. A bounded parser accepts 14 slugs up to 90 characters each. Missing, duplicate, malformed and incompatible inputs have visible warnings. Comparison metadata shares the same parser. Eleven tests passed.
 
 Files include lib/sharing.ts, app/compare/page.tsx, components/planner-page.tsx, tests/sharing.test.ts. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.
+
+## 6 · Keep price history tied to the requested product
+
+FIXED P1-07. Unavailable products show history only. Archived names and records remain accessible only to verified active Super Admins. Empty, malformed, duplicate and unknown selections never default. Twelve tests passed.
+
+Files include lib/history.ts, app/prices/page.tsx, components/ui.tsx, tests/history.test.ts. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.

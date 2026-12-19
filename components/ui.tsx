@@ -4,14 +4,7 @@ import { ArrowLeft, Heart } from "lucide-react";
 import type { Product, Selection, Article } from "@prisma/client";
 import { date, price, totals } from "@/lib/money";
 import { saveProduct } from "@/lib/actions";
-import {
-  db,
-  setItems,
-  publicSet,
-  visible,
-  published,
-  demoMode,
-} from "@/lib/db";
+import { db, setItems, publicSet, published, demoMode } from "@/lib/db";
 import { current } from "@/lib/auth";
 import { part } from "@/lib/catalog";
 import { evaluateBuild, buildLabel } from "@/lib/rules";
@@ -261,7 +254,7 @@ export async function Editorial({ data }: { data: Context }) {
     }),
     db.listing.findMany({ where: { status: "APPROVED" }, take: 2 }),
     db.product.findMany({
-      where: { ...visible, usd: { not: null } },
+      where: { ...published, usd: { not: null } },
       orderBy: { updatedAt: "desc" },
       include: { history: { orderBy: { id: "desc" }, take: 2 } },
       take: 3,

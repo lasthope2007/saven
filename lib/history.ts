@@ -1,5 +1,15 @@
 import { Prisma } from "@prisma/client";
 import { db } from "./db";
+import { slug } from "./validate";
+export function historySelection<T extends { slug: string }>(
+  input: string | string[] | undefined,
+  products: T[],
+): T | undefined {
+  if (input === undefined) return products[0];
+  return slug.safeParse(input).success
+    ? products.find((p) => p.slug === input)
+    : undefined;
+}
 type Point = {
   id: bigint;
   usd: Prisma.Decimal;
