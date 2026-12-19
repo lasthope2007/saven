@@ -53,3 +53,9 @@ Files include lib/media.ts, app/media/[id]/route.ts, tests/media.test.ts, tests/
 PARTIALLY FIXED accessibility. Fourteen tests passed. Chrome verified RTL, skip link, menu focus return, search keys, reduced transitions, invalid history and both themes at 390/830/1440. Calculated normal-text gradient endpoint and status contrast pass. Real assistive technology and manual device signoff remain outstanding.
 
 Files include app/style.css, app/planner.css, components/search.tsx, tests/journey.spec.ts, tests/contrast.test.ts, components/header.tsx, app/layout.tsx. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.
+
+## 10 · Bound planner options and paginate public and Studio collections
+
+PARTIALLY FIXED scale. On 16 published QA products, JSON serialization of planner database rows measured 7,892 bytes before projection vs 4,086 after. This is a field projection comparison, not latency or wire traffic. Planner offers 12 results per category plus explicit selections. Public collections page by 24, price selectors search 50 results, Studio lists page and retain current pick references. No personalized cache or speculative indexes. TypeScript, lint after correcting pagination state, 15 unit tests and Chrome visitor journey passed. Measure database execution plans, Advisor candidate scans, reference lists, FX history and connection headroom at deployment scale.
+
+Files include app/[section]/page.tsx, app/api/search/route.ts, app/products/page.tsx, components/ui.tsx, app/studio/page.tsx, components/editors.tsx, app/prices/page.tsx, lib/catalog.ts, components/planner.tsx, components/planner-page.tsx, lib/pages.ts, tests/pages.test.ts. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.

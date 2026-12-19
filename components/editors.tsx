@@ -5,6 +5,7 @@ import { profiles } from "@/lib/rules";
 import { ProductFields, StudioSubmit } from "./product-fields";
 import { specLabels } from "@/lib/catalog";
 import Image from "next/image";
+import { productFilter, pageWindow } from "@/lib/pages";
 export function Input({
   name,
   label,
@@ -153,7 +154,19 @@ function FileInput({ multiple = false }: { multiple?: boolean }) {
     </>
   );
 }
-export async function Editor({ op, id }: { op: string; id: string }) {
+export async function Editor({
+  op,
+  id,
+  search,
+  page,
+}: {
+  op: string;
+  id: string;
+  search: string;
+  page: number;
+}) {
+  const { size, query } = pageWindow(String(page));
+  const title = { contains: search, mode: "insensitive" as const };
   const cats = await db.category.findMany({ orderBy: { name: "asc" } });
   const options = cats.map((c) => ({ name: c.name, id: c.slug }));
   const brands = await db.brand.findMany({ orderBy: { name: "asc" } });
@@ -166,32 +179,74 @@ export async function Editor({ op, id }: { op: string; id: string }) {
     op === "articles" && id
       ? await db.article.findUnique({
           where: { slug: id },
-          include: { products: true },
+          include: { products: { select: { slug: true } } },
         })
       : null;
-  const builds = await db.selection.findMany({
-    where: { ownerId: null, kind: "BUILD" },
-    include: setItems,
-  });
-  const b = builds.find((b) => b.id === id);
+  const b =
+    op === "builds" && id
+      ? await db.selection.findFirst({
+          where: { id, ownerId: null, kind: "BUILD" },
+          include: setItems,
+        })
+      : null;
   const pick =
     op === "picks" && id ? await db.pick.findUnique({ where: { id } }) : null;
-  const products = await db.product.findMany({
-    select: { slug: true, name: true, status: true },
-    orderBy: { name: "asc" },
-  });
+  const builds = ["picks", "builds"].includes(op)
+    ? await db.selection.findMany({
+        where: { ownerId: null, kind: "BUILD", title },
+        select: { id: true, title: true, status: true },
+        orderBy: { id: "asc" },
+        ...query,
+      })
+    : [];
+  const products = ["products", "builds", "articles", "picks"].includes(op)
+    ? await db.product.findMany({
+        where: productFilter(search),
+        ...query,
+        select: { slug: true, name: true, status: true },
+        orderBy: [{ name: "asc" }, { slug: "asc" }],
+      })
+    : [];
+  if (pick?.productId && !products.some((p) => p.slug === pick.productId))
+    products.unshift(
+      await db.product.findUniqueOrThrow({
+        where: { slug: pick.productId },
+        select: { slug: true, name: true, status: true },
+      }),
+    );
+  if (pick?.buildId && !builds.some((b) => b.id === pick.buildId))
+    builds.unshift(
+      await db.selection.findFirstOrThrow({
+        where: { id: pick.buildId, ownerId: null, kind: "BUILD" },
+        select: { id: true, title: true, status: true },
+      }),
+    );
   const items =
     op === "brands"
       ? brands
       : op === "categories"
         ? options
         : op === "articles"
-          ? (await db.article.findMany()).map((a) => ({
+          ? (
+              await db.article.findMany({
+                where: { title },
+                select: { slug: true, title: true, status: true },
+                orderBy: { slug: "asc" },
+                ...query,
+              })
+            ).map((a) => ({
               id: a.slug,
               name: a.title + " · " + a.status,
             }))
           : op === "picks"
-            ? (await db.pick.findMany()).map((p) => ({
+            ? (
+                await db.pick.findMany({
+                  where: { title },
+                  select: { id: true, title: true, status: true },
+                  orderBy: { id: "asc" },
+                  ...query,
+                })
+              ).map((p) => ({
                 id: p.id,
                 name: p.title + " · " + p.status,
               }))
@@ -204,6 +259,9 @@ export async function Editor({ op, id }: { op: string; id: string }) {
                   id: p.slug,
                   name: p.name + " · " + p.status,
                 }));
+  const paged = !["brands", "categories"].includes(op);
+  const to = (n: number) =>
+    "/studio?" + new URLSearchParams({ tab: op, id, search, page: String(n) });
   return (
     <div className="split">
       <div className="panel">
@@ -440,7 +498,34 @@ export async function Editor({ op, id }: { op: string; id: string }) {
         <a className="primary" href={"/studio?tab=" + op}>
           افزودن مورد جدید
         </a>
-        {items.map((i) => (
+        {paged && (
+          <>
+            <form className="actions">
+              <input type="hidden" name="tab" value={op} />
+              <input type="hidden" name="id" value={id} />
+              <label>
+                جستجوی فهرست و گزینه‌ها
+                <input name="search" defaultValue={search} />
+              </label>
+              <button className="pill">جستجو</button>
+            </form>
+            <small>پیش از جستجو تغییرات را ذخیره کنید.</small>
+            <div className="actions">
+              {page > 1 && (
+                <a className="pill" href={to(page - 1)}>
+                  صفحه قبل
+                </a>
+              )}
+              {Math.max(items.length, products.length, builds.length) >
+                size && (
+                <a className="pill" href={to(page + 1)}>
+                  صفحه بعد
+                </a>
+              )}
+            </div>
+          </>
+        )}
+        {items.slice(0, paged ? size : undefined).map((i) => (
           <a
             className="row panel"
             key={i.id}

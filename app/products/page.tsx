@@ -237,7 +237,11 @@ export default async function Catalog({
           ))}
           {!!other.listings.length && <Title>سیستم‌های کاربران</Title>}
           {other.listings.map((l) => (
-            <Link className="panel row" key={l.id} href={"/community#" + l.id}>
+            <Link
+              className="panel row"
+              key={l.id}
+              href={"/community?listing=" + l.id}
+            >
               {l.title}
             </Link>
           ))}

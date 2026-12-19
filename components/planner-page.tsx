@@ -1,9 +1,10 @@
-import { db, type Query, param } from "@/lib/db";
+import { db, type Query, param, published } from "@/lib/db";
+import { productFilter } from "@/lib/pages";
 import { part, specLabels } from "@/lib/catalog";
 import { slots } from "@/lib/rules";
 import { Page, Demo, context, Empty } from "./ui";
 import { Planner } from "./planner";
-import { restore } from "@/lib/sharing";
+import { restore, sharedIds } from "@/lib/sharing";
 export async function PlannerPage({
   searchParams,
   build = false,
@@ -12,25 +13,55 @@ export async function PlannerPage({
   build?: boolean;
 }) {
   const q = await searchParams;
-  const [data, items, cats] = await Promise.all([
+  const search = param(q.find);
+  const selected = sharedIds(q.ids, build).ids;
+  const where = {
+    ...published,
+    categoryId: build ? { in: Object.keys(slots) } : undefined,
+  };
+  const select = {
+    slug: true,
+    name: true,
+    categoryId: true,
+    images: true,
+    demo: true,
+    usd: true,
+    specs: true,
+    picks: {
+      where: { status: "PUBLISHED" },
+      orderBy: { updatedAt: "desc" },
+      take: 1,
+      select: { reason: true, limits: true },
+    },
+  } as const;
+  const [data, chosen, cats] = await Promise.all([
     context(),
     db.product.findMany({
-      where: {
-        status: "PUBLISHED",
-        categoryId: build ? { in: Object.keys(slots) } : undefined,
-      },
-      include: {
-        picks: {
-          where: { status: "PUBLISHED" },
-          orderBy: { updatedAt: "desc" },
-          take: 1,
-          select: { reason: true, limits: true },
+      where: { ...where, slug: { in: selected } },
+      select,
+    }),
+    db.category.findMany({
+      where: build
+        ? { slug: { in: Object.keys(slots) } }
+        : { products: { some: published } },
+      select: {
+        slug: true,
+        name: true,
+        fields: true,
+        products: {
+          where: { ...published, ...productFilter(search) },
+          select,
+          orderBy: [{ name: "asc" }, { slug: "asc" }],
+          take: 13,
         },
       },
-      orderBy: { name: "asc" },
     }),
-    db.category.findMany(),
   ]);
+  const matches = cats.flatMap((c) => c.products.slice(0, 12));
+  const items = [
+    ...chosen,
+    ...matches.filter((m) => !selected.includes(m.slug)),
+  ];
   const categories = cats.map((c) => ({
     name: c.name,
     slug: c.slug,
@@ -52,9 +83,12 @@ export async function PlannerPage({
           <bdi className="break-all">{missing.join("، ")}</bdi>
         </p>
       )}
-      {items.length ? (
+      {cats.length ? (
         <Planner
-          key={initial.join(",") + param(q.profile)}
+          key={initial.join(",") + param(q.profile) + search}
+          search={search}
+          limited={cats.some((c) => c.products.length > 12)}
+          empty={!matches.length}
           usage={param(q.profile)}
           initial={initial}
           build={build}

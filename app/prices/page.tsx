@@ -5,6 +5,7 @@ import { date, fa, price } from "@/lib/money";
 import { pageSize, priceHistory, historySelection } from "@/lib/history";
 import { current } from "@/lib/auth";
 import { slug } from "@/lib/validate";
+import { productFilter } from "@/lib/pages";
 export const metadata = { title: "تحلیل قیمت" };
 const ranges = ["7", "30", "90", "365", "all"];
 export default async function Prices({
@@ -13,19 +14,38 @@ export default async function Prices({
   searchParams: Query;
 }) {
   const s = await searchParams;
+  const search = param(s.find);
+  const lookup = (
+    <form className="panel actions">
+      <label>
+        جستجوی محصول
+        <input name="find" defaultValue={search} maxLength={100} />
+      </label>
+      <button className="pill">جستجو</button>
+      <small>حداکثر ۵۰ نتیجه</small>
+    </form>
+  );
   const [data, products] = await Promise.all([
     context(),
     db.product.findMany({
-      where: visible,
+      where: { ...visible, ...productFilter(search) },
+      take: 50,
       select: { slug: true, name: true, usd: true, status: true },
-      orderBy: { name: "asc" },
+      orderBy: [{ name: "asc" }, { slug: "asc" }],
     }),
   ]);
   let p = historySelection(s.product, products);
   const requested = slug.safeParse(s.product);
-  if (!p && requested.success && (await current())?.role === "SUPER_ADMIN") {
+  if (!p && requested.success) {
+    const admin = (await current())?.role === "SUPER_ADMIN";
     const archived = await db.product.findFirst({
-      where: { slug: requested.data, status: "ARCHIVED" },
+      where: {
+        slug: requested.data,
+        ...visible,
+        ...(admin
+          ? { status: { in: [...visible.status.in, "ARCHIVED" as const] } }
+          : {}),
+      },
       select: { slug: true, name: true, usd: true, status: true },
     });
     if (archived) {
@@ -36,6 +56,7 @@ export default async function Prices({
   if (!p)
     return (
       <Page title="تحلیل قیمت">
+        {lookup}
         <Empty>محصول مورد نظر در دسترس نیست یا بایگانی شده است.</Empty>
         <Link className="pill" href="/prices">
           مشاهده فهرست قیمت‌ها
@@ -54,6 +75,7 @@ export default async function Prices({
   return (
     <Page title="تحلیل قیمت">
       <Demo data={data} />
+      {lookup}
       <form className="panel actions">
         <input type="hidden" name="days" value={period} />
         <label>

@@ -1,7 +1,12 @@
 import type { Product, Prisma } from "@prisma/client";
 import { db, visible, publicSet, setItems } from "./db";
 import type { Specs, Part } from "./rules";
-export const part = (p: Product): Part => ({
+export const part = (
+  p: Pick<
+    Product,
+    "name" | "slug" | "categoryId" | "images" | "demo" | "specs" | "usd"
+  >,
+): Part => ({
   name: p.name,
   slug: p.slug,
   categoryId: p.categoryId,

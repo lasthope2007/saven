@@ -17,6 +17,9 @@ import {
 import { price, totals } from "@/lib/money";
 import { saveSet } from "@/lib/actions";
 type Props = {
+  search: string;
+  limited: boolean;
+  empty: boolean;
   products: Part[];
   categories: { name: string; slug: string; fields: Specs }[];
   rate: string;
@@ -31,6 +34,9 @@ const statuses = {
   unknown: "اطلاعات ناکافی",
 };
 export function Planner({
+  search,
+  limited,
+  empty,
   products,
   categories,
   rate,
@@ -103,6 +109,31 @@ export function Planner({
   );
   return (
     <>
+      <form className="actions panel">
+        {ids && <input type="hidden" name="ids" value={ids} />}
+        {build && <input type="hidden" name="profile" value={profile} />}
+        <label>
+          جستجوی محصول
+          <input
+            name="find"
+            defaultValue={search}
+            maxLength={100}
+            placeholder="نام، مدل یا شناسه"
+          />
+        </label>
+        <button className="pill">جستجو بین محصولات</button>
+        {limited && (
+          <small>
+            ۱۲ نتیجه اول در هر دسته نمایش داده می‌شود. برای موارد بیشتر جستجو
+            کنید.
+          </small>
+        )}
+        {empty && (
+          <small role="status">
+            محصولی پیدا نشد. عبارت جستجو را تغییر دهید.
+          </small>
+        )}
+      </form>
       {build ? (
         <div className="split">
           <div className="panel">

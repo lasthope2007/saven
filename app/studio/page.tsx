@@ -5,6 +5,7 @@ import { db, param, type Query } from "@/lib/db";
 import { Page, Notice, Empty, Art } from "@/components/ui";
 import { Edit, Editor, Input, Select } from "@/components/editors";
 import { Csv } from "@/components/csv";
+import { productFilter } from "@/lib/pages";
 export const metadata = {
   title: "SAVEN Studio",
   robots: { index: false, follow: false },
@@ -238,7 +239,10 @@ export default async function Studio({
     }
     if (tab === "csv") return <Csv event={randomUUID()} />;
     if (tab === "prices") {
+      const priced = await db.product.count({ where: { usd: { not: null } } });
       const products = await db.product.findMany({
+        where: productFilter(param(q.search)),
+        take: 50,
         select: { name: true, slug: true, usd: true },
         orderBy: { name: "asc" },
       });
@@ -262,13 +266,19 @@ export default async function Studio({
               <Edit op={tab} confirm>
                 <input type="hidden" name="event" value={randomUUID()} />
                 <Input name="rate" label="نرخ جدید دلار به تومان" />
-                <p>
-                  تغییر نرخ برای {products.filter((p) => p.usd).length} محصول
-                  قیمت‌دار ثبت می‌شود.
-                </p>
+                <p>تغییر نرخ برای {priced} محصول قیمت‌دار ثبت می‌شود.</p>
               </Edit>
             </div>
             <div className="panel">
+              <form className="actions">
+                <input type="hidden" name="tab" value="prices" />
+                <label>
+                  جستجوی محصول
+                  <input name="search" defaultValue={param(q.search)} />
+                </label>
+                <button className="pill">جستجو</button>
+                <small>حداکثر ۵۰ نتیجه</small>
+              </form>
               <Edit op={tab} confirm>
                 <input type="hidden" name="event" value={randomUUID()} />
                 <Select
@@ -398,7 +408,9 @@ export default async function Studio({
         </>
       );
     }
-    return <Editor op={tab} id={param(q.id)} />;
+    return (
+      <Editor op={tab} id={param(q.id)} search={param(q.search)} page={page} />
+    );
   }
   return (
     <Page title="SAVEN Studio">

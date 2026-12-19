@@ -88,7 +88,7 @@ export async function GET(req: Request) {
     ...listings.map((l) => ({
       name: l.title,
       kind: "سیستم کاربر",
-      href: "/community#" + l.id,
+      href: "/community?listing=" + l.id,
     })),
   ]);
 }

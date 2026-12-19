@@ -23,6 +23,7 @@ import { date, fa, toman } from "@/lib/money";
 import { match, profiles, recommend, evaluateBuild } from "@/lib/rules";
 import { part } from "@/lib/catalog";
 import { personal } from "@/lib/actions";
+import { pageWindow } from "@/lib/pages";
 const titles: Record<string, string> = {
   builds: "سیستم‌های آماده",
   picks: "پیشنهادهای روز",
@@ -44,6 +45,26 @@ export default async function Section({ params, searchParams }: Props) {
   if (!Object.hasOwn(titles, section)) notFound();
   const data = await context();
   const q = await searchParams;
+  const { query, page, size } = pageWindow(param(q.page));
+  function windowRows<T>(rows: T[]) {
+    return {
+      items: rows.slice(0, size),
+      pager: (
+        <div className="actions">
+          {page > 1 && (
+            <Link className="pill" href={"?page=" + (page - 1)}>
+              صفحه قبل
+            </Link>
+          )}
+          {rows.length > size && (
+            <Link className="pill" href={"?page=" + (page + 1)}>
+              صفحه بعد
+            </Link>
+          )}
+        </div>
+      ),
+    };
+  }
   const contact =
     section === "contact"
       ? (await db.setting.findUnique({ where: { key: "contact" } }))?.value
@@ -67,56 +88,81 @@ export default async function Section({ params, searchParams }: Props) {
     );
   const content = async () => {
     if (section === "articles") {
-      const rows = await db.article.findMany({
-        where: { status: "PUBLISHED" },
-        orderBy: { updatedAt: "desc" },
-      });
-      return rows.length ? (
-        rows.map((a) => <Story key={a.slug} a={a} />)
-      ) : (
-        <Empty />
+      const { items: rows, pager } = windowRows(
+        await db.article.findMany({
+          ...query,
+          where: { status: "PUBLISHED" },
+          orderBy: [{ updatedAt: "desc" }, { slug: "asc" }],
+        }),
+      );
+      return (
+        <>
+          {rows.length ? (
+            rows.map((a) => <Story key={a.slug} a={a} />)
+          ) : (
+            <Empty />
+          )}
+          {pager}
+        </>
       );
     }
     if (section === "picks") {
-      const picks = await db.pick.findMany({
-        where: publicPick,
-        include: { product: true, build: { include: setItems } },
-        orderBy: { updatedAt: "desc" },
-      });
-      return picks.length ? (
-        picks.map((p) => (
-          <div key={p.id} className="split panel">
-            {p.product ? (
-              <Card p={p.product} data={data} badge={p.title} />
-            ) : (
-              p.build && <BuildCard s={p.build} data={data} />
-            )}
-            <div>
-              <Title>{p.title}</Title>
-              <strong>
-                برای {p.audience} · {p.budget}
-              </strong>
-              <p>{p.reason}</p>
-              <h3>محدودیت‌ها</h3>
-              <p>{p.limits}</p>
-              <h3>جایگزین‌ها</h3>
-              <p>{p.alternatives}</p>
-              <small>بازبینی در {date(p.updatedAt)}</small>
-            </div>
-          </div>
-        ))
-      ) : (
-        <Empty />
+      const { items: picks, pager } = windowRows(
+        await db.pick.findMany({
+          ...query,
+          where: publicPick,
+          include: { product: true, build: { include: setItems } },
+          orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+        }),
+      );
+      return (
+        <>
+          {picks.length ? (
+            picks.map((p) => (
+              <div key={p.id} className="split panel">
+                {p.product ? (
+                  <Card p={p.product} data={data} badge={p.title} />
+                ) : (
+                  p.build && <BuildCard s={p.build} data={data} />
+                )}
+                <div>
+                  <Title>{p.title}</Title>
+                  <strong>
+                    برای {p.audience} · {p.budget}
+                  </strong>
+                  <p>{p.reason}</p>
+                  <h3>محدودیت‌ها</h3>
+                  <p>{p.limits}</p>
+                  <h3>جایگزین‌ها</h3>
+                  <p>{p.alternatives}</p>
+                  <small>بازبینی در {date(p.updatedAt)}</small>
+                </div>
+              </div>
+            ))
+          ) : (
+            <Empty />
+          )}
+          {pager}
+        </>
       );
     }
     if (section === "community") {
-      const listings = await db.listing.findMany({
-        where: { status: "APPROVED" },
-        orderBy: { updatedAt: "desc" },
-      });
+      const focus = param(q.listing);
+      const { items: listings, pager } = windowRows(
+        await db.listing.findMany({
+          ...query,
+          where: { status: "APPROVED", id: focus || undefined },
+          orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+        }),
+      );
       return (
         <>
           <p className="panel">{info.terms}</p>
+          {focus && (
+            <Link className="pill" href="/community">
+              همه آگهی‌ها
+            </Link>
+          )}
           <Link className="primary" href="/account#listing">
             معرفی سیستم من
           </Link>
@@ -162,19 +208,35 @@ export default async function Section({ params, searchParams }: Props) {
               </details>
             </article>
           ))}
+          {pager}
         </>
       );
     }
-    const sets = await db.selection.findMany({
-      where: publicSet,
-      include: setItems,
-    });
-    if (section === "builds")
-      return sets.length ? (
-        sets.map((s) => <BuildCard key={s.id} s={s} data={data} />)
-      ) : (
-        <Empty />
+    const sets =
+      section === "builds" || param(q.category) === "build"
+        ? await db.selection.findMany({
+            where: {
+              ...publicSet,
+              ...(section === "builds" ? {} : { profile: param(q.profile) }),
+            },
+            ...(section === "builds" ? query : {}),
+            orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+            include: setItems,
+          })
+        : [];
+    if (section === "builds") {
+      const { items, pager } = windowRows(sets);
+      return (
+        <>
+          {items.length ? (
+            items.map((s) => <BuildCard key={s.id} s={s} data={data} />)
+          ) : (
+            <Empty />
+          )}
+          {pager}
+        </>
       );
+    }
     const category = param(q.category),
       profile = param(q.profile),
       need = param(q.need),
@@ -287,10 +349,11 @@ export default async function Section({ params, searchParams }: Props) {
       </>
     );
   };
+  const body = await content();
   return (
     <Page title={titles[section]}>
       <Demo data={data} />
-      {await content()}
+      {body}
     </Page>
   );
 }

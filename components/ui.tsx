@@ -325,7 +325,11 @@ export async function Editorial({ data }: { data: Context }) {
         <Title href="/community">سیستم‌های کاربران</Title>
         {lists.length ? (
           lists.map((l) => (
-            <Link className="panel row" href={"/community#" + l.id} key={l.id}>
+            <Link
+              className="panel row"
+              href={"/community?listing=" + l.id}
+              key={l.id}
+            >
               {l.title}
             </Link>
           ))
