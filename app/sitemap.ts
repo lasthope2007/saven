@@ -1,9 +1,9 @@
-import { site, db, visible, preventIndexing } from "@/lib/db";
+import { site, db, published, preventIndexing } from "@/lib/db";
 export const dynamic = "force-dynamic";
 export default async function sitemap() {
   if (await preventIndexing()) return [];
   const products = await db.product.findMany({
-    where: { ...visible, demo: false },
+    where: { ...published, demo: false },
     select: { slug: true, updatedAt: true },
   });
   const articles = await db.article.findMany({
@@ -11,7 +11,7 @@ export default async function sitemap() {
     select: { slug: true, updatedAt: true },
   });
   const categories = await db.category.findMany({
-    where: { products: { some: visible } },
+    where: { products: { some: { ...published, demo: false } } },
     select: { slug: true },
   });
   return [

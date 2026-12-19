@@ -1,7 +1,8 @@
 import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { db, visible } from "@/lib/db";
+import { db, visible, site, published } from "@/lib/db";
+import { social } from "@/lib/discovery";
 import { specLabels } from "@/lib/catalog";
 import { Art, Cards, Save, Title, Page, context, Demo } from "@/components/ui";
 import { price } from "@/lib/money";
@@ -15,11 +16,13 @@ const get = cache(async (slug: string) =>
 export async function generateMetadata({ params }: Props) {
   const p = await get((await params).slug);
   return p
-    ? {
-        title: p.name,
-        description: p.seo || p.summary,
-        alternates: { canonical: "/products/" + p.slug },
-      }
+    ? social(
+        site,
+        "/products/" + p.slug,
+        p.name,
+        p.seo || p.summary,
+        p.images[0],
+      )
     : {};
 }
 export default async function Detail({ params }: Props) {
@@ -29,7 +32,7 @@ export default async function Detail({ params }: Props) {
     context(),
     db.product.findMany({
       where: {
-        status: "PUBLISHED",
+        ...published,
         categoryId: p.categoryId,
         slug: { not: p.slug },
       },
@@ -46,8 +49,10 @@ export default async function Detail({ params }: Props) {
             __html: JSON.stringify({
               "@context": "https://schema.org",
               "@type": "Product",
+              url: site + "/products/" + p.slug,
+              image: p.images.map((i) => new URL(i, site).href),
               name: p.name,
-              brand: p.brand.name,
+              brand: { "@type": "Brand", name: p.brand.name },
               model: p.model,
               description: p.summary,
             }).replace(/</g, "\\u003c"),

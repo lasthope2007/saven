@@ -6,6 +6,7 @@ import { date, price, totals } from "@/lib/money";
 import { saveProduct } from "@/lib/actions";
 import { db, setItems, publicSet, published, demoMode } from "@/lib/db";
 import { current } from "@/lib/auth";
+import { featuredPair } from "@/lib/discovery";
 import { part } from "@/lib/catalog";
 import { evaluateBuild, buildLabel } from "@/lib/rules";
 export function Title({
@@ -62,6 +63,8 @@ export function Notice({ id }: { id: string }) {
     saved: "تغییرات ذخیره شد.",
     error: "درخواست انجام نشد. اطلاعات، مجوز و موارد تکراری را بررسی کنید.",
     denied: "شما به این بخش دسترسی ندارید.",
+    comparison:
+      "دو شناسه متفاوت و منتشرشده از یک دسته را با ویرگول انگلیسی و بدون فاصله بنویسید.",
     reauth:
       "برای این تغییر از حساب خارج شوید، دوباره وارد شوید و درخواست را تکرار کنید.",
     rate: "ابتدا نرخ دلار را ثبت کنید.",
@@ -242,45 +245,74 @@ export function Story({ a }: { a: Article }) {
   );
 }
 export async function Editorial({ data }: { data: Context }) {
-  const [builds, articles, phones, lists, prices] = await Promise.all([
-    db.selection.findMany({ where: publicSet, include: setItems, take: 2 }),
-    db.article.findMany({
-      where: { status: "PUBLISHED" },
-      orderBy: { updatedAt: "desc" },
-      take: 2,
-    }),
-    db.category.findMany({
-      where: { products: { some: published } },
-      include: { products: { where: published, take: 2 } },
-      take: 30,
-    }),
-    db.listing.findMany({ where: { status: "APPROVED" }, take: 2 }),
-    db.product.findMany({
-      where: { ...published, usd: { not: null } },
-      orderBy: { updatedAt: "desc" },
-      include: { history: { orderBy: { id: "desc" }, take: 2 } },
-      take: 3,
-    }),
-  ]);
+  const [recent, articles, phones, lists, prices, curations, featured] =
+    await Promise.all([
+      db.selection.findMany({
+        where: publicSet,
+        include: setItems,
+        orderBy: { updatedAt: "desc" },
+        take: 2,
+      }),
+      db.article.findMany({
+        where: { status: "PUBLISHED" },
+        orderBy: { updatedAt: "desc" },
+        take: 2,
+      }),
+      db.category.findMany({
+        where: { products: { some: published } },
+        include: { products: { where: published, take: 2 } },
+        take: 30,
+      }),
+      db.listing.findMany({ where: { status: "APPROVED" }, take: 2 }),
+      db.product.findMany({
+        where: { ...published, usd: { not: null } },
+        orderBy: { updatedAt: "desc" },
+        include: { history: { orderBy: { id: "desc" }, take: 2 } },
+        take: 3,
+      }),
+      db.pick.findMany({
+        where: { status: "PUBLISHED", build: publicSet },
+        include: { build: { include: setItems } },
+        orderBy: { updatedAt: "desc" },
+        take: 2,
+      }),
+      db.setting.findUnique({ where: { key: "featuredComparison" } }),
+    ]);
+  const builds = Array.from(
+    new Map(
+      [...curations.flatMap((p) => (p.build ? [p.build] : [])), ...recent].map(
+        (b) => [b.id, b],
+      ),
+    ).values(),
+  ).slice(0, 2);
+  const text = featured?.value || "";
+  const candidates = text
+    ? await db.product.findMany({
+        where: { ...published, slug: { in: text.split(",") } },
+      })
+    : [];
+  const ids = featuredPair(text, candidates);
+  const pairs = phones
+    .map((c) => c.products)
+    .filter((p) => p.length === 2 && !p.every((i) => ids.includes(i.slug)));
+  if (ids.length)
+    pairs.unshift(ids.map((id) => candidates.find((p) => p.slug === id)!));
   return (
     <div className="split">
       <section>
         <Title href="/compare">مقایسه‌های پیشنهادی</Title>
-        {!phones.some((c) => c.products.length === 2) && <Empty />}
-        {phones
-          .filter((c) => c.products.length === 2)
-          .slice(0, 3)
-          .map(({ products: [a, b] }) => (
-            <Link
-              className="panel row vs"
-              key={a.slug}
-              href={"/compare?ids=" + a.slug + "," + b.slug}
-            >
-              <Art src={a.images[0]} />
-              {a.name} <strong>VS</strong> {b.name}
-              <Art src={b.images[0]} />
-            </Link>
-          ))}
+        {!pairs.length && <Empty />}
+        {pairs.slice(0, 3).map(([a, b]) => (
+          <Link
+            className="panel row vs"
+            key={a.slug + "," + b.slug}
+            href={"/compare?ids=" + a.slug + "," + b.slug}
+          >
+            <Art src={a.images[0]} />
+            {a.name} <strong>VS</strong> {b.name}
+            <Art src={b.images[0]} />
+          </Link>
+        ))}
       </section>
       <section>
         <Title href="/prices">آخرین قیمت‌ها</Title>

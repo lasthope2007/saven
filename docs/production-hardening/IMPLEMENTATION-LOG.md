@@ -65,3 +65,9 @@ Files include app/[section]/page.tsx, app/api/search/route.ts, app/products/page
 FIXED P2-01/02 at code level. Budget, profile and essential text filter first. Within-category ranking uses a disclosed 65% relative specification and 35% remaining-budget heuristic. Optional double weight for one criterion. Unknowns are explicit and do not score. Decimal GB/TB and g/kg normalization, typed differences and min/max catalog matching tested. Very diverse fields above 500 distinct values request a text filter. Seventeen tests passed after correcting typed Set inference. QA queries returned a match for 16 GB and none for 9999.
 
 Files include lib/metrics.ts, tests/metrics.test.ts, lib/rules.ts, components/planner.tsx, app/[section]/page.tsx, app/products/page.tsx, tests/journey.spec.ts. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.
+
+## 12 · Curate homepage comparisons and generate page-specific metadata
+
+FIXED P2-03. Studio validates the featured pair. Published build picks take precedence. Product and article social previews, structured data, pagination and sitemap filters updated. Nineteen tests, Prisma validation, schema comparison, fresh migration and installation, QA pricing and all three Chrome journeys passed. Combined npm build passed in the isolated copy. Public indexing and provider behavior remain BLOCKED.
+
+Files include lib/discovery.ts, tests/discovery.test.ts, lib/studio.ts, app/studio/page.tsx, components/ui.tsx, app/products/page.tsx, app/[section]/page.tsx, app/products/[slug]/page.tsx, app/articles/[slug]/page.tsx, tests/journey.spec.ts, app/sitemap.ts. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.

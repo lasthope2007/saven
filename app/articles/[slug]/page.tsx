@@ -1,5 +1,6 @@
 import Markdown from "react-markdown";
-import { db, visible } from "@/lib/db";
+import { db, visible, site } from "@/lib/db";
+import { social } from "@/lib/discovery";
 import { Page, Title, context, Demo, Cards, Art, Story } from "@/components/ui";
 import { notFound } from "next/navigation";
 import { date } from "@/lib/money";
@@ -10,11 +11,14 @@ export async function generateMetadata({ params }: Props) {
     where: { slug, status: "PUBLISHED" },
   });
   return a
-    ? {
-        title: a.title,
-        description: a.seo || a.body.slice(0, 145),
-        alternates: { canonical: "/articles/" + slug },
-      }
+    ? social(
+        site,
+        "/articles/" + slug,
+        a.title,
+        a.seo || a.body.slice(0, 145),
+        a.image,
+        true,
+      )
     : {};
 }
 export default async function Article({ params }: Props) {
@@ -39,6 +43,25 @@ export default async function Article({ params }: Props) {
   return (
     <Page title={a.title}>
       <Demo data={data} />
+      {!data.demo && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "Article",
+              headline: a.title,
+              url: site + "/articles/" + a.slug,
+              dateModified: a.updatedAt.toISOString(),
+              inLanguage: "fa",
+              image: a.image ? new URL(a.image, site).href : undefined,
+              author: a.author
+                ? { "@type": "Person", name: a.author.name }
+                : { "@type": "Organization", name: "ساون" },
+            }).replace(/</g, "\\u003c"),
+          }}
+        />
+      )}
       <article className="panel prose">
         <small>
           {a.author?.name || "تحریریه ساون"} · {date(a.updatedAt)} ·{" "}

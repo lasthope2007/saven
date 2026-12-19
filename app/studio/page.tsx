@@ -222,6 +222,12 @@ export default async function Studio({
               optional
             />
             <Input
+              label="مقایسه ویژه صفحه نخست · دو شناسه منتشرشده در یک دسته، با ویرگول انگلیسی و بدون فاصله"
+              name="featuredComparison"
+              value={settings.featuredComparison}
+              optional
+            />
+            <Input
               label="راه تماس عمومی"
               name="contact"
               value={settings.contact}

@@ -1,6 +1,7 @@
 "use server";
 import { z } from "zod";
-import { db } from "./db";
+import { db, published } from "./db";
+import { featuredPair } from "./discovery";
 import { requireUser } from "./auth";
 import { validSelection, evaluateBuild, profiles } from "./rules";
 import { part } from "./catalog";
@@ -321,7 +322,27 @@ export async function administer(f: FormData) {
             break;
           }
           case "settings":
-            for (const key of ["headline", "contact", "seo", "currency"]) {
+            if (v("featuredComparison")) {
+              const ids = list("featuredComparison");
+              if (
+                ids.length !== 2 ||
+                !featuredPair(
+                  v("featuredComparison"),
+                  await tx.product.findMany({
+                    where: { ...published, slug: { in: ids } },
+                    select: { slug: true, categoryId: true },
+                  }),
+                ).length
+              )
+                throw Error("comparison");
+            }
+            for (const key of [
+              "headline",
+              "contact",
+              "seo",
+              "currency",
+              "featuredComparison",
+            ]) {
               const value = v(key).slice(0, key === "headline" ? 35 : 320);
               await tx.setting.upsert({
                 where: { key },
@@ -339,7 +360,9 @@ export async function administer(f: FormData) {
       e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002"
         ? "duplicate"
         : e instanceof Error &&
-            ["rate", "limit", "image", "incompatible"].includes(e.message)
+            ["rate", "limit", "image", "incompatible", "comparison"].includes(
+              e.message,
+            )
           ? e.message
           : e instanceof SyntaxError ||
               (e instanceof Error && e.message === "fields")

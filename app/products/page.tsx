@@ -14,6 +14,7 @@ import {
 } from "@/components/ui";
 import { SearchBox } from "@/components/search";
 import { numberSpec } from "@/lib/metrics";
+import { canonical } from "@/lib/discovery";
 export async function generateMetadata({
   searchParams,
 }: {
@@ -24,7 +25,12 @@ export async function generateMetadata({
   const c = key ? await db.category.findUnique({ where: { slug: key } }) : null;
   return {
     title: c?.name || "محصولات و جستجو",
-    alternates: { canonical: c ? "/products?category=" + c.slug : "/products" },
+    alternates: {
+      canonical: canonical(
+        c ? "/products?category=" + c.slug : "/products",
+        param(s.page),
+      ),
+    },
     ...(param(s.q) ? { robots: { index: false } } : {}),
   };
 }

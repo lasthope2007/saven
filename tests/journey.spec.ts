@@ -58,6 +58,26 @@ test("RTL keyboard, menus, search, themes and responsive widths", async ({
   await page.goto("/prices?product=missing-qa-slug");
   await expect(page.locator("main")).toContainText("در دسترس نیست");
   await expect(page.locator("main svg[role=img]")).toHaveCount(0);
+  await page.goto("/articles/laptop-guide");
+  await expect(page.locator('meta[property="og:type"]')).toHaveAttribute(
+    "content",
+    "article",
+  );
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    /noindex/,
+  );
+  await page.goto("/products/galaxy-s24");
+  await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+    "content",
+    "http://localhost:3117/products/galaxy-s24",
+  );
+  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(
+    0,
+  );
+  expect(await (await page.request.get("/sitemap.xml")).text()).not.toContain(
+    "<loc>",
+  );
 });
 test("visitor searches, compares, builds and views mobile pages", async ({
   page,
@@ -307,6 +327,16 @@ test("verified account, saved sets, moderation and studio pricing", async ({
     } finally {
       await member.close();
     }
+    await page.goto("/studio?tab=settings");
+    const featured = page.locator("main input[name=featuredComparison]");
+    await featured.fill("galaxy-s24,iphone-14-pro");
+    await page.locator("main form button").click();
+    await expect(page).toHaveURL(/notice=saved/);
+    await page.goto("/");
+    await expect(page.locator("main a.vs").first()).toHaveAttribute(
+      "href",
+      "/compare?ids=galaxy-s24,iphone-14-pro",
+    );
     await page.goto("/studio?tab=prices");
     const before = await db.exchangeRate.findFirstOrThrow({
       orderBy: { id: "desc" },

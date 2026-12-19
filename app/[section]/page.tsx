@@ -24,6 +24,7 @@ import { match, profiles, recommend, evaluateBuild } from "@/lib/rules";
 import { part } from "@/lib/catalog";
 import { personal } from "@/lib/actions";
 import { pageWindow } from "@/lib/pages";
+import { canonical } from "@/lib/discovery";
 import { rank, metricLabels } from "@/lib/metrics";
 const titles: Record<string, string> = {
   builds: "سیستم‌های آماده",
@@ -37,9 +38,21 @@ const titles: Record<string, string> = {
   contact: "تماس با ساون",
 };
 type Props = { params: Promise<{ section: string }>; searchParams: Query };
-export async function generateMetadata({ params }: Props) {
+export async function generateMetadata({ params, searchParams }: Props) {
   const { section } = await params;
-  return { title: titles[section], alternates: { canonical: "/" + section } };
+  const q = await searchParams;
+  return {
+    title: titles[section],
+    alternates: {
+      canonical: canonical(
+        "/" + section,
+        ["community", "builds", "articles", "picks"].includes(section)
+          ? param(q.page)
+          : "",
+      ),
+    },
+    ...(q.listing ? { robots: { index: false } } : {}),
+  };
 }
 export default async function Section({ params, searchParams }: Props) {
   const { section } = await params;
