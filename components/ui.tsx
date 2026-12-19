@@ -13,6 +13,8 @@ import {
   demoMode,
 } from "@/lib/db";
 import { current } from "@/lib/auth";
+import { part } from "@/lib/catalog";
+import { evaluateBuild, buildLabel } from "@/lib/rules";
 export function Title({
   children,
   href,
@@ -197,6 +199,7 @@ export function BuildCard({
   s: Selection & { items: { productId: string; product: Product }[] };
   data: Context;
 }) {
+  const review = evaluateBuild(s.items.map((i) => part(i.product)));
   return (
     <Link className="panel row" href={setLink(s)}>
       <Art
@@ -208,6 +211,7 @@ export function BuildCard({
       <div>
         <small>انتخاب تحریریه · {s.profile}</small>
         <h3>{s.title}</h3>
+        <p className={review.status}>{buildLabel(review)}</p>
         <p>{s.notes}</p>
         {s.budget && <p>بودجه · {s.budget}</p>}
         {s.strengths && <p>مزایا · {s.strengths}</p>}

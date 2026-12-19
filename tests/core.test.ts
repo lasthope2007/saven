@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   assess,
+  evaluateBuild,
   can,
   recommend,
   validSelection,
@@ -89,6 +90,36 @@ test("role boundaries", () => {
   assert.equal(can("MODERATOR", "admin"), false);
   assert.equal(can("MODERATOR", "moderate"), true);
   assert.equal(can("SUPER_ADMIN", "admin"), true);
+});
+test("draft, publication and live Advisor gates differ", () => {
+  const part = (categoryId: string, specs: Record<string, string>): Part => ({
+    ...cpu,
+    categoryId,
+    specs,
+  });
+  const tower = [
+    part("cpu", { ...cpu.specs, chipsets: "B650", integrated: "yes" }),
+    part("board", {
+      socket: "AM5",
+      chipset: "B650",
+      memory: "DDR5",
+      maxRam: "128",
+      form: "ATX",
+      interfaces: "NVMe",
+    }),
+    part("ssd", { interface: "NVMe" }),
+    part("ram", { capacity: "32", memory: "DDR5" }),
+    part("case", { forms: "ATX" }),
+    part("psu", { watts: "500" }),
+  ];
+  assert.ok(validSelection([cpu], "BUILD"));
+  assert.equal(evaluateBuild([cpu]).publishable, false);
+  assert.equal(evaluateBuild(tower).eligible, true);
+  delete tower[1].specs.socket;
+  assert.equal(evaluateBuild(tower).status, "unknown");
+  assert.equal(evaluateBuild(tower).eligible, false);
+  tower[1].specs.socket = "AM4";
+  assert.equal(evaluateBuild(tower).publishable, false);
 });
 test("recommendations require budget, usage and requested spec", () => {
   assert.deepEqual(recommend([cpu], "بازی", 1200n, "10", "am5"), [cpu]);

@@ -2,7 +2,7 @@
 import { z } from "zod";
 import { db } from "./db";
 import { requireUser } from "./auth";
-import { validSelection, assess, profiles } from "./rules";
+import { validSelection, evaluateBuild, profiles } from "./rules";
 import { part } from "./catalog";
 import { Prisma } from "@prisma/client";
 import { withinLimit } from "./write-limit";
@@ -228,7 +228,7 @@ export async function administer(f: FormData) {
               throw Error();
             if (
               v("status") === "PUBLISHED" &&
-              assess(parts.map(part)).checks.some((c) => c.state === "bad")
+              !evaluateBuild(parts.map(part)).publishable
             )
               throw Error("incompatible");
             const data = {

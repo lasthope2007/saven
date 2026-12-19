@@ -6,6 +6,8 @@ import Link from "next/link";
 import { Copy, Printer, X } from "lucide-react";
 import {
   assess,
+  evaluateBuild,
+  buildLabel,
   profiles,
   slots,
   validSelection,
@@ -46,7 +48,8 @@ export function Planner({
   const parts = chosen.flatMap((id) => products.filter((p) => p.slug === id));
   const [filter, select] = useState(parts[0]?.categoryId || "");
   const category = categories.find((c) => c.slug === filter);
-  const { checks, power, recommended } = assess(parts);
+  const review = evaluateBuild(parts);
+  const { checks, power, recommended } = review;
   const ids = chosen.join(","),
     kind = build ? "BUILD" : "COMPARISON";
   const href =
@@ -165,6 +168,11 @@ export function Planner({
                 برآورد جای بررسی مشخصات سازنده را نمی‌گیرد.
               </small>
               <h2>بررسی سازگاری</h2>
+              {parts.length > 0 && (
+                <p role="status" className={review.status}>
+                  {buildLabel(review)}
+                </p>
+              )}
               {!checks.length && (
                 <p>قطعات بیشتری انتخاب کنید تا امکان بررسی فراهم شود.</p>
               )}

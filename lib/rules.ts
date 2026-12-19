@@ -24,6 +24,7 @@ export const slots: Record<string, string> = {
   keyboard: "کیبورد",
   mouse: "ماوس",
   headphones: "هدفون",
+  mic: "میکروفون",
 };
 export type Specs = Record<string, string>;
 export type Part = {
@@ -114,6 +115,53 @@ export function assess(parts: Part[]) {
               : "ok",
     });
   return { checks, power, recommended };
+}
+
+// A desktop tower needs a display path. An explicit integrated GPU can replace a card.
+export function evaluateBuild(parts: Part[]) {
+  const report = assess(parts);
+  const ids = new Set(parts.map((p) => p.categoryId));
+  const missing = ["cpu", "board", "ram", "psu", "case"]
+    .filter((k) => !ids.has(k))
+    .map((k) => slots[k]);
+  if (!ids.has("ssd") && !ids.has("hdd")) missing.push("SSD یا هارد دیسک");
+  const processor = parts.find((p) => p.categoryId === "cpu");
+  if (
+    !ids.has("gpu") &&
+    !["yes", "بله"].includes(
+      processor?.specs.integrated?.trim().toLowerCase() || "",
+    )
+  )
+    missing.push("گرافیک مجزا یا مجتمع تأییدشده");
+  const has = (state: string) => report.checks.some((c) => c.state === state);
+  const status =
+    (!validSelection(parts, "BUILD") && parts.length) || has("bad")
+      ? "bad"
+      : missing.length
+        ? "incomplete"
+        : has("unknown")
+          ? "unknown"
+          : has("warn")
+            ? "warn"
+            : "ok";
+  return {
+    ...report,
+    status,
+    missing,
+    publishable: status !== "bad" && status !== "incomplete",
+    eligible: status === "ok" && parts.every((p) => p.usd),
+  };
+}
+export function buildLabel(result: ReturnType<typeof evaluateBuild>) {
+  if (result.status === "incomplete")
+    return "سیستم ناقص · نیاز به " + result.missing.join("، ");
+  return result.status === "bad"
+    ? "ناسازگار"
+    : result.status === "unknown"
+      ? "اطلاعات سازگاری ناکافی است"
+      : result.status === "warn"
+        ? "نیاز به بررسی"
+        : "سازگار در بررسی‌های انجام‌شده";
 }
 export const match = (s: string, q: string) =>
   normalize(s).includes(normalize(q));

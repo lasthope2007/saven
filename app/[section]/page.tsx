@@ -20,7 +20,7 @@ import {
   Art,
 } from "@/components/ui";
 import { date, fa, toman } from "@/lib/money";
-import { match, profiles, recommend } from "@/lib/rules";
+import { match, profiles, recommend, evaluateBuild } from "@/lib/rules";
 import { part } from "@/lib/catalog";
 import { personal } from "@/lib/actions";
 const titles: Record<string, string> = {
@@ -207,7 +207,7 @@ export default async function Section({ params, searchParams }: Props) {
         category === "build" &&
         data.rate &&
         s.profile === profile &&
-        s.items.length &&
+        evaluateBuild(s.items.map((i) => part(i.product))).eligible &&
         s.items.every(
           (i) => i.product.usd && i.product.status === "PUBLISHED",
         ) &&

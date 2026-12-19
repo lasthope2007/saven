@@ -17,3 +17,9 @@ Files include .env.example, README.md, docs/production-hardening/PRODUCTION-ENVI
 FIXED local demo controls. Startup checks demo markers, products and activity. Shared publication predicates exclude demo records on hosted sites. Preview and local indexing are disabled. npm run release:check requires a real priced catalog and verified admin. VERIFIED local seeded rejection and fresh install with two migrations, category replay and one-time bootstrap. Hosted P0-02/03 remain BLOCKED.
 
 Files include lib/db.ts, prisma/release.ts, instrumentation.ts, prisma/seed.ts, components/ui.tsx, app/layout.tsx, app/robots.ts, app/sitemap.ts, tests/install.integration.ts, tests/pricing.integration.ts, package.json. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.
+
+## 4 · Separate draft builds from complete Advisor systems
+
+FIXED P1-05. Desktop requirements include processor, board, memory, case, power, storage and discrete or confirmed integrated graphics. Existing CPU templates may need the integrated field added in Studio. Curated builds can display unresolved checks. Advisor requires resolved checks and prices. New microphone slot brings the count to fourteen. Ten tests passed including re-evaluation after changes.
+
+Files include lib/rules.ts, lib/categories.ts, lib/studio.ts, app/[section]/page.tsx, components/ui.tsx, components/planner.tsx, tests/core.test.ts. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.
