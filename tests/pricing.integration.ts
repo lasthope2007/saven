@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { strict as assert } from "node:assert";
 import { db } from "../lib/db";
-import { changePrices } from "../lib/pricing";
+import { applyPrices, changePrices } from "../lib/pricing";
 import { toman } from "../lib/money";
 import { priceHistory } from "../lib/history";
 import { withinLimit } from "../lib/write-limit";
@@ -20,6 +20,16 @@ async function main() {
       id,
       email: id + "@example.com",
       name: "QA pricing",
+      emailVerified: true,
+      role: "SUPER_ADMIN",
+    },
+  });
+  const other = randomUUID();
+  await db.user.create({
+    data: {
+      id: other,
+      email: other + "@example.com",
+      name: "Other QA",
       emailVerified: true,
       role: "SUPER_ADMIN",
     },
@@ -76,6 +86,82 @@ async function main() {
     assert.equal(history.points.at(-1)?.usd.toString(), usd);
     assert.equal(history.points.at(-1)?.amount.toString(), rate);
     assert.equal(history.records[0].eventId, event);
+    const noop = randomUUID(),
+      same = randomUUID(),
+      prices = [{ slug, usd }];
+    await Promise.all([
+      changePrices(id, noop, { rate }),
+      changePrices(id, noop, { rate }),
+    ]);
+    await changePrices(id, same, { prices });
+    await changePrices(id, same, { prices });
+    assert.equal(
+      await db.activity.count({
+        where: { id: { in: [noop, same] }, action: { endsWith: "_UNCHANGED" } },
+      }),
+      2,
+    );
+    const nextRate = start.amount.add(3).toString(),
+      nextUsd = old.usd.add(2).toString();
+    await changePrices(other, randomUUID(), { rate: nextRate });
+    await changePrices(other, randomUUID(), {
+      prices: [{ slug, usd: nextUsd }],
+    });
+    await changePrices(id, noop, { rate });
+    await changePrices(id, same, { prices });
+    assert.equal(
+      await db.snapshot.count({ where: { eventId: { in: [noop, same] } } }),
+      0,
+    );
+    assert.equal(
+      (
+        await db.exchangeRate.findFirstOrThrow({ orderBy: { id: "desc" } })
+      ).amount.toString(),
+      nextRate,
+    );
+    assert.equal(
+      (await db.product.findUniqueOrThrow({ where: { slug } })).usd?.toString(),
+      nextUsd,
+    );
+    await assert.rejects(
+      changePrices(id, noop, { prices }),
+      /request-conflict/,
+    );
+    await assert.rejects(
+      changePrices(other, same, { prices }),
+      /request-conflict/,
+    );
+    await assert.rejects(
+      changePrices(id, event, { prices: [{ slug, usd: nextUsd }] }),
+      /request-conflict/,
+    );
+    const interrupted = randomUUID(),
+      slugs = [slug, "galaxy-s24"];
+    const read = () =>
+      db.product.findMany({
+        where: { slug: { in: slugs } },
+        orderBy: { slug: "asc" },
+        select: { usd: true, updatedAt: true },
+      });
+    const before = await read();
+    const batch = slugs.map((slug) => ({ slug, usd: "1.23" }));
+    await assert.rejects(
+      db.$transaction(async (tx) => {
+        await applyPrices(tx, id, interrupted, { prices: batch });
+        assert.equal(
+          await tx.snapshot.count({ where: { eventId: interrupted } }),
+          2,
+        );
+        throw Error("interrupt before commit");
+      }),
+      /interrupt before commit/,
+    );
+    assert.deepEqual(await read(), before);
+    assert.equal(await db.activity.count({ where: { id: interrupted } }), 0);
+    assert.equal(
+      await db.snapshot.count({ where: { eventId: interrupted } }),
+      0,
+    );
     const allowed = await Promise.all(
       Array.from({ length: 11 }, () => withinLimit(id, "listing")),
     );
@@ -84,6 +170,7 @@ async function main() {
       "Concurrent retry, historical price, transactional rollback and USD update passed.",
     );
   } finally {
+    await db.user.delete({ where: { id: other } });
     await db.writeWindow.deleteMany({ where: { key: "listing:" + id } });
     await db.user.delete({ where: { id } });
   }
