@@ -3,6 +3,7 @@ import { part, specLabels } from "@/lib/catalog";
 import { slots } from "@/lib/rules";
 import { Page, Demo, context, Empty } from "./ui";
 import { Planner } from "./planner";
+import { restore } from "@/lib/sharing";
 export async function PlannerPage({
   searchParams,
   build = false,
@@ -35,22 +36,22 @@ export async function PlannerPage({
     slug: c.slug,
     fields: specLabels(c.fields),
   }));
-  const initial: string[] = [],
-    seen = new Set<string>();
-  for (const slug of param(q.ids).split(",")) {
-    const c = items.find((i) => i.slug === slug)?.categoryId;
-    if (
-      !c ||
-      initial.includes(slug) ||
-      (build ? seen.has(c) : initial.length >= 4 || (seen.size && !seen.has(c)))
-    )
-      continue;
-    seen.add(c);
-    initial.push(slug);
-  }
+  const { initial, missing, invalid } = restore(q.ids, build, items);
   return (
     <Page title={build ? "اسمبل سیستم" : "مقایسه محصولات"}>
       <Demo data={data} />
+      {invalid && (
+        <p className="panel" role="alert">
+          پیوند ناقص یا نامعتبر است. فهرست انتخاب‌ها را بررسی کنید.
+        </p>
+      )}
+      {!!missing.length && (
+        <p className="panel" role="alert">
+          این موارد در دسترس نیستند یا با انتخاب‌ها هم‌خوانی ندارند و در جمع
+          قیمت لحاظ نشده‌اند:{" "}
+          <bdi className="break-all">{missing.join("، ")}</bdi>
+        </p>
+      )}
       {items.length ? (
         <Planner
           key={initial.join(",") + param(q.profile)}

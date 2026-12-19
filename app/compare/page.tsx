@@ -1,24 +1,25 @@
 import { PlannerPage } from "@/components/planner-page";
-import { db, param, type Query } from "@/lib/db";
+import { db, published, type Query } from "@/lib/db";
+import { sharedIds } from "@/lib/sharing";
 export async function generateMetadata({
   searchParams,
 }: {
   searchParams: Query;
 }) {
-  const ids = param((await searchParams).ids)
-    .split(",")
-    .filter(Boolean)
-    .slice(0, 4);
+  const { ids, invalid } = sharedIds((await searchParams).ids, false);
   const rows =
     ids.length > 1
       ? await db.product.findMany({
-          where: { slug: { in: ids }, status: "PUBLISHED" },
+          where: { slug: { in: ids }, ...published },
           select: { slug: true, name: true, categoryId: true },
           orderBy: { slug: "asc" },
         })
       : [];
   const valid =
-    rows.length >= 2 && new Set(rows.map((p) => p.categoryId)).size === 1;
+    !invalid &&
+    rows.length === ids.length &&
+    rows.length >= 2 &&
+    new Set(rows.map((p) => p.categoryId)).size === 1;
   return {
     title: valid
       ? "مقایسه " + rows.map((p) => p.name).join(" و ")

@@ -23,3 +23,9 @@ Files include lib/db.ts, prisma/release.ts, instrumentation.ts, prisma/seed.ts, 
 FIXED P1-05. Desktop requirements include processor, board, memory, case, power, storage and discrete or confirmed integrated graphics. Existing CPU templates may need the integrated field added in Studio. Curated builds can display unresolved checks. Advisor requires resolved checks and prices. New microphone slot brings the count to fourteen. Ten tests passed including re-evaluation after changes.
 
 Files include lib/rules.ts, lib/categories.ts, lib/studio.ts, app/[section]/page.tsx, components/ui.tsx, components/planner.tsx, tests/core.test.ts. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.
+
+## 5 · Restore full shared configurations with explicit warnings
+
+FIXED P1-06. A bounded parser accepts 14 slugs up to 90 characters each. Missing, duplicate, malformed and incompatible inputs have visible warnings. Comparison metadata shares the same parser. Eleven tests passed.
+
+Files include lib/sharing.ts, app/compare/page.tsx, components/planner-page.tsx, tests/sharing.test.ts. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.
