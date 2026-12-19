@@ -1,12 +1,18 @@
 import { db, visible, publicSet } from "@/lib/db";
 import { normalizeQuery } from "@/lib/catalog";
+import { searchBucket, withinLimit } from "@/lib/write-limit";
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams.get("q")?.trim().slice(0, 100);
   if (!q) return Response.json([]);
+  if (!(await withinLimit(searchBucket(req.headers), "search")))
+    return Response.json([], {
+      status: 429,
+      headers: { "Retry-After": "60", "Cache-Control": "private, no-store" },
+    });
   const filter = { contains: normalizeQuery(q), mode: "insensitive" as const };
   const [products, categories, brands, articles, builds, listings] =
     await Promise.all([
-      await db.product.findMany({
+      db.product.findMany({
         where: {
           ...visible,
           OR: [

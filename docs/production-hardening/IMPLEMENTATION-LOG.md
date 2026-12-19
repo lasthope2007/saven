@@ -35,3 +35,9 @@ Files include lib/sharing.ts, app/compare/page.tsx, components/planner-page.tsx,
 FIXED P1-07. Unavailable products show history only. Archived names and records remain accessible only to verified active Super Admins. Empty, malformed, duplicate and unknown selections never default. Twelve tests passed.
 
 Files include lib/history.ts, app/prices/page.tsx, components/ui.tsx, tests/history.test.ts. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.
+
+## 7 · Enforce recent Studio sign-in and verify role lifecycle
+
+PARTIALLY FIXED P1-01/03. Sensitive writes need recent authentication. Configured hosted cookies, Vercel address handling and shared search quotas. VERIFIED P1-02 local role matrix, PostgreSQL write controls and Chrome account journey with real Studio forms for a second account. MFA is not active. Hosted verification remains BLOCKED.
+
+Files include lib/auth.ts, lib/studio.ts, lib/rules.ts, app/api/search/route.ts, tests/journey.spec.ts, tests/core.test.ts, lib/write-limit.ts, components/ui.tsx, docs/production-hardening/SECURITY-REVIEW.md. TypeScript, ESLint and unit checks passed. Reviewed scope and whitespace.

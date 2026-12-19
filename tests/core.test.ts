@@ -4,6 +4,7 @@ import {
   assess,
   evaluateBuild,
   can,
+  recentAdminSession,
   recommend,
   validSelection,
   type Part,
@@ -86,6 +87,18 @@ test("comparison and build constraints", () => {
   assert.equal(validSelection([cpu, cpu], "BUILD"), false);
 });
 test("role boundaries", () => {
+  for (const [role, expected] of Object.entries({
+    VISITOR: [false, false, false],
+    USER: [true, false, false],
+    MODERATOR: [true, true, false],
+    SUPER_ADMIN: [true, true, true],
+  }))
+    assert.deepEqual(
+      (["user", "moderate", "admin"] as const).map((level) => can(role, level)),
+      expected,
+    );
+  assert.ok(recentAdminSession(new Date(0), 1799999));
+  assert.ok(!recentAdminSession(new Date(0), 1800000));
   assert.equal(can("USER", "moderate"), false);
   assert.equal(can("MODERATOR", "admin"), false);
   assert.equal(can("MODERATOR", "moderate"), true);

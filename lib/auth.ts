@@ -2,8 +2,8 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { db, site } from "./db";
-import { can } from "./rules";
+import { db, site, hosted } from "./db";
+import { can, recentAdminSession } from "./rules";
 export const google = Boolean(
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
 );
@@ -50,6 +50,12 @@ function createAuth() {
   return betterAuth({
     appName: "SAVEN",
     baseURL: site,
+    advanced: {
+      useSecureCookies: hosted || site.startsWith("https:"),
+      ipAddress: {
+        ipAddressHeaders: process.env.VERCEL ? ["x-vercel-forwarded-for"] : [],
+      },
+    },
     secret: process.env.BETTER_AUTH_SECRET,
     database: prismaAdapter(db, { provider: "postgresql" }),
     emailAndPassword: {
@@ -121,9 +127,19 @@ export async function current() {
 }
 export async function requireUser(
   level: "user" | "moderate" | "admin" = "user",
+  fresh = false,
 ) {
   const u = await current();
   if (!u) redirect("/login");
   if (!can(u.role, level)) redirect("/account?notice=denied");
+  if (fresh) {
+    const active = await auth().api.getSession({ headers: await headers() });
+    if (
+      !active ||
+      active.user.id !== u.id ||
+      !recentAdminSession(active.session.createdAt)
+    )
+      redirect("/account?notice=reauth");
+  }
   return u;
 }

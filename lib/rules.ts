@@ -10,6 +10,10 @@ export const profiles = [
   "کاربری عمومی",
   "ایستگاه کاری",
 ];
+export function recentAdminSession(createdAt: Date, now = Date.now()) {
+  const elapsed = now - createdAt.getTime();
+  return elapsed >= 0 && elapsed < 30 * 60 * 1000;
+}
 export const slots: Record<string, string> = {
   cpu: "پردازنده",
   board: "مادربرد",

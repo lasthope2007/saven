@@ -74,6 +74,7 @@ test("visitor searches, compares, builds and views mobile pages", async ({
 });
 test("verified account, saved sets, moderation and studio pricing", async ({
   page,
+  browser,
 }) => {
   const email = randomUUID() + "@example.com";
   let password = randomUUID();
@@ -179,6 +180,76 @@ test("verified account, saved sets, moderation and studio pricing", async ({
   ).rejects.toThrow();
   await db.user.update({ where: { id: u.id }, data: { role: "SUPER_ADMIN" } });
   try {
+    const member = await browser.newPage();
+    try {
+      const address = randomUUID() + "@example.com",
+        pass = randomUUID();
+      await member.goto("/login");
+      await member
+        .getByRole("button", { name: "ثبت‌نام", exact: true })
+        .click();
+      await member.locator("[name=name]").fill("QA Member");
+      const submit = async () => {
+        await member.locator("main [name=email]").fill(address);
+        await member.locator("main [name=password]").fill(pass);
+        await member.locator("main form button").click();
+      };
+      await submit();
+      await expect(member.locator("main [role=status]")).toContainText(
+        "تأیید حساب",
+      );
+      const verify = JSON.parse(await readFile(".local/qa-mail.json", "utf8"));
+      expect(verify.to).toBe(address);
+      expect(new URL(verify.url).origin).toBe("http://localhost:3117");
+      await member.goto(verify.url);
+      await member.goto("/login");
+      await submit();
+      await expect(member).toHaveURL(/account/);
+      const account = await db.user.findUniqueOrThrow({
+        where: { email: address },
+      });
+      const manage = async (role: "MODERATOR" | "USER", suspended: boolean) => {
+        await page.goto(
+          "/studio?tab=users&search=" + encodeURIComponent(address),
+        );
+        const form = page
+          .locator("main form")
+          .filter({ has: page.locator("[name=role]") });
+        await form.locator("select").selectOption(role);
+        await form.locator("[name=suspend]").setChecked(suspended);
+        await form.locator("[name=confirm]").check();
+        await form.locator("button").click();
+        await expect(page).toHaveURL(/notice=saved/);
+        expect(
+          await db.user.findUniqueOrThrow({ where: { id: account.id } }),
+        ).toMatchObject({ role, suspended });
+        expect(await db.session.count({ where: { userId: account.id } })).toBe(
+          0,
+        );
+      };
+      await manage("MODERATOR", false);
+      await member.goto("/account");
+      await expect(member).toHaveURL(/login/);
+      await submit();
+      await expect(member).toHaveURL(/account/);
+      await manage("USER", true);
+      await member.goto("/account");
+      await expect(member).toHaveURL(/login/);
+      await manage("USER", false);
+      await submit();
+      await expect(member).toHaveURL(/account/);
+      expect(
+        await db.activity.count({
+          where: {
+            actorId: u.id,
+            action: "users",
+            target: { startsWith: account.id },
+          },
+        }),
+      ).toBe(3);
+    } finally {
+      await member.close();
+    }
     await page.goto("/studio?tab=prices");
     const before = await db.exchangeRate.findFirstOrThrow({
       orderBy: { id: "desc" },

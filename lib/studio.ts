@@ -37,6 +37,7 @@ export async function administer(f: FormData) {
   const op = z.enum(operations).parse(f.get("op"));
   const { id: actorId } = await requireUser(
     ["moderate", "reports"].includes(op) ? "moderate" : "admin",
+    ["users", "settings", "csv", "prices"].includes(op),
   );
   const v = (key: string) => String(f.get(key) || "").trim();
   const read = (key: string, max = 200) => text.max(max).parse(v(key));
