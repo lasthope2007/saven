@@ -6,7 +6,10 @@ import { pageSize, priceHistory, historySelection } from "@/lib/history";
 import { current } from "@/lib/auth";
 import { slug } from "@/lib/validate";
 import { productFilter } from "@/lib/pages";
-export const metadata = { title: "تحلیل قیمت" };
+export const metadata = {
+  title: "تحلیل قیمت",
+  alternates: { canonical: "/prices" },
+};
 const ranges = ["7", "30", "90", "365", "all"];
 export default async function Prices({
   searchParams,
