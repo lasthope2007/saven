@@ -1,4 +1,4 @@
-import { db, type Query, param, published } from "@/lib/db";
+import { catalogOnly, db, type Query, param, published } from "@/lib/db";
 import { productFilter } from "@/lib/pages";
 import { part, specLabels } from "@/lib/catalog";
 import { slots } from "@/lib/rules";
@@ -85,6 +85,7 @@ export async function PlannerPage({
       )}
       {cats.length ? (
         <Planner
+          catalogOnly={catalogOnly}
           key={initial.join(",") + param(q.profile) + search}
           search={search}
           limited={cats.some((c) => c.products.length > 12)}

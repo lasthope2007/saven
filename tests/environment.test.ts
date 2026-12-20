@@ -2,6 +2,33 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { environment } from "../lib/environment";
+test("Vercel stays read-only and requires matching TLS Neon connections", () => {
+  const e = {
+    VERCEL: "1",
+    VERCEL_PROJECT_PRODUCTION_URL: "catalog.example.org",
+    DATABASE_URL: "postgresql://db-pooler.example.org/catalog?sslmode=require",
+    DATABASE_URL_UNPOOLED:
+      "postgresql://db.example.org/catalog?sslmode=require",
+  };
+  assert.deepEqual(environment(e), {
+    hosted: true,
+    catalogOnly: true,
+    site: "https://catalog.example.org",
+  });
+  assert.equal(
+    environment({ ...e, BETTER_AUTH_SECRET: randomUUID() }).catalogOnly,
+    true,
+  );
+  assert.throws(
+    () => environment({ ...e, DATABASE_URL_UNPOOLED: undefined }),
+    /TLS/,
+  );
+  assert.throws(
+    () => environment({ ...e, DATABASE_URL_UNPOOLED: e.DATABASE_URL }),
+    /branch/,
+  );
+  assert.throws(() => environment({ ...e, ALLOW_LOCAL_SEED: "yes" }), /Unset/);
+});
 test("development defaults and fail-closed hosting", () => {
   assert.equal(environment({}).site, "http://localhost:3000");
   assert.throws(

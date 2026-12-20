@@ -5,7 +5,7 @@ import "./style.css";
 import "./planner.css";
 import { Header } from "@/components/header";
 import { current } from "@/lib/auth";
-import { db, site, preventIndexing } from "@/lib/db";
+import { catalogOnly, db, site, preventIndexing } from "@/lib/db";
 export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const description =
@@ -47,17 +47,21 @@ export default async function Layout({
           رفتن به محتوا
         </a>
         <div className="wrap">
-          <Header user={user?.name} studio={!!user && user.role !== "USER"} />
+          <Header
+            catalogOnly={catalogOnly}
+            user={user?.name}
+            studio={!!user && user.role !== "USER"}
+          />
           <main id="main" tabIndex={-1}>
             {children}
           </main>
           <footer>
             <strong>ساون</strong>
             <Link href="/about">درباره ما</Link>
-            <Link href="/contact">تماس</Link>
+            {!catalogOnly && <Link href="/contact">تماس</Link>}
             <Link href="/terms">شرایط استفاده</Link>
             <Link href="/privacy">حریم خصوصی</Link>
-            <Link href="/community">سیستم‌های کاربران</Link>
+            {!catalogOnly && <Link href="/community">سیستم‌های کاربران</Link>}
             <Link href="/builds">سیستم‌های آماده</Link>
             <span className="mr-auto">SAVEN © {new Date().getFullYear()}</span>
           </footer>

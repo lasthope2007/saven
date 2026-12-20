@@ -1,13 +1,15 @@
+import { notFound } from "next/navigation";
 import { Login } from "@/components/login";
 import { Page } from "@/components/ui";
 import { mail, google } from "@/lib/auth";
-import { param, site, type Query } from "@/lib/db";
+import { catalogOnly, param, site, type Query } from "@/lib/db";
 export const metadata = { title: "ورود و ثبت‌نام", robots: { index: false } };
 export default async function SignIn({
   searchParams,
 }: {
   searchParams: Query;
 }) {
+  if (catalogOnly) notFound();
   const q = await searchParams,
     local =
       process.env.NODE_ENV === "development" &&

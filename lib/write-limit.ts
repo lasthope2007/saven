@@ -1,15 +1,17 @@
 import { db } from "./db";
-import { createHmac } from "node:crypto";
+import { createHmac, createHash } from "node:crypto";
 export function searchBucket(headers: Headers) {
   const address = process.env.VERCEL
     ? headers.get("x-vercel-forwarded-for")?.split(",")[0].trim()
     : null;
   if (!address) return "shared";
   // Bounded counters across serverless instances. Never store raw addresses.
-  return createHmac("sha256", process.env.BETTER_AUTH_SECRET!)
-    .update(address)
-    .digest("hex")
-    .slice(0, 5);
+  const digest = process.env.BETTER_AUTH_SECRET
+    ? createHmac("sha256", process.env.BETTER_AUTH_SECRET)
+    : createHash("sha256").update(
+        String(Math.floor(Date.now() / 86400000)) + ":",
+      );
+  return digest.update(address).digest("hex").slice(0, 5);
 }
 /** One atomic fixed window per signed-in actor and operation across app instances. */
 export async function withinLimit(

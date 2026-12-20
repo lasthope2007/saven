@@ -1,8 +1,8 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { db, site, hosted } from "./db";
+import { redirect, notFound } from "next/navigation";
+import { db, site, hosted, catalogOnly } from "./db";
 import { can, recentAdminSession } from "./rules";
 export const google = Boolean(
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
@@ -45,6 +45,7 @@ async function send(to: string, url: string, subject: string) {
   if (!result.ok) throw Error("Email unavailable");
 }
 function createAuth() {
+  if (catalogOnly) notFound();
   if (!process.env.BETTER_AUTH_SECRET)
     throw Error("Configure BETTER_AUTH_SECRET");
   return betterAuth({
@@ -118,6 +119,7 @@ function createAuth() {
 let instance: ReturnType<typeof createAuth>;
 export const auth = () => (instance ??= createAuth());
 export async function current() {
+  if (catalogOnly) return null;
   if (!process.env.BETTER_AUTH_SECRET || !process.env.DATABASE_URL) return null;
   const s = await auth().api.getSession({ headers: await headers() });
   if (!s) return null;
@@ -129,6 +131,7 @@ export async function requireUser(
   level: "user" | "moderate" | "admin" = "user",
   fresh = false,
 ) {
+  if (catalogOnly) notFound();
   const u = await current();
   if (!u) redirect("/login");
   if (!can(u.role, level)) redirect("/account?notice=denied");

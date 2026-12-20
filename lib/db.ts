@@ -2,7 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import { environment } from "./environment";
 const cache = globalThis as unknown as { db?: PrismaClient };
 export const db = cache.db ?? new PrismaClient();
-export const { site, hosted } = environment(process.env);
+export const { site, hosted, catalogOnly } = environment(process.env);
 export const published = {
   status: "PUBLISHED" as const,
   ...(hosted ? { demo: false } : {}),

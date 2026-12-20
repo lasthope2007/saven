@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
+  catalogOnly,
   db,
   param,
   publicPick,
@@ -56,7 +57,11 @@ export async function generateMetadata({ params, searchParams }: Props) {
 }
 export default async function Section({ params, searchParams }: Props) {
   const { section } = await params;
-  if (!Object.hasOwn(titles, section)) notFound();
+  if (
+    (catalogOnly && ["community", "contact"].includes(section)) ||
+    !Object.hasOwn(titles, section)
+  )
+    notFound();
   const data = await context();
   const q = await searchParams;
   const { query, page, size } = pageWindow(param(q.page));
@@ -94,6 +99,12 @@ export default async function Section({ params, searchParams }: Props) {
       contact ||
       "هنوز راه تماس عمومی ثبت نشده است. برای گزارش یک آگهی از گزینه گزارش در صفحه سیستم‌های کاربران استفاده کنید.",
   };
+  if (catalogOnly) {
+    info.privacy =
+      "برای مرور محصولات نیازی به حساب کاربری ندارید. انتخاب حالت روشن یا تیره در مرورگر شما ذخیره می‌شود. برای محدود کردن تعداد جستجوها، ساون از شناسه کوتاه‌شده به‌جای نشانی شبکه شما استفاده می‌کند.";
+    info.terms =
+      "ساون مرجعی برای بررسی مشخصات و مقایسه محصولات دیجیتال است. قیمت‌های نمایش‌داده‌شده جنبه اطلاع‌رسانی دارند و ممکن است تغییر کنند.";
+  }
   if (info[section])
     return (
       <Page title={titles[section]}>

@@ -16,9 +16,15 @@ export function environment(e: Env) {
     e.SAVEN_ENV === "production" ||
     e.SAVEN_ENV === "preview" ||
     (e.NODE_ENV === "production" && !localBuild);
-  const origin = url(e.BETTER_AUTH_URL);
+  // The Vercel release is catalog-only, even if an auth provider is added later.
+  const catalogOnly = Boolean(e.VERCEL);
+  const base =
+    catalogOnly && e.VERCEL_PROJECT_PRODUCTION_URL
+      ? "https://" + e.VERCEL_PROJECT_PRODUCTION_URL
+      : e.BETTER_AUTH_URL;
+  const origin = url(base);
   const runtime = url(e.DATABASE_URL),
-    direct = url(e.DIRECT_URL);
+    direct = url(catalogOnly ? e.DATABASE_URL_UNPOOLED : e.DIRECT_URL);
   if (
     localBuild &&
     (!loopback(origin?.hostname || "") ||
@@ -29,7 +35,11 @@ export function environment(e: Env) {
       "SAVEN_ENV=local requires explicit loopback origin and databases",
     );
   if (!hosted)
-    return { hosted, site: origin?.origin || "http://localhost:3000" };
+    return {
+      hosted,
+      catalogOnly,
+      site: origin?.origin || "http://localhost:3000",
+    };
   const errors: string[] = [];
   if (
     !origin ||
@@ -38,14 +48,14 @@ export function environment(e: Env) {
     !origin.hostname.includes(".") ||
     origin.hostname.endsWith(".localhost") ||
     /^\d+\.\d+\.\d+\.\d+$/.test(origin.hostname) ||
-    origin.origin !== e.BETTER_AUTH_URL
+    origin.origin !== base
   )
     errors.push(
       "BETTER_AUTH_URL must be a public HTTPS origin without path or trailing slash",
     );
   for (const [key, u] of [
     ["DATABASE_URL", runtime],
-    ["DIRECT_URL", direct],
+    [catalogOnly ? "DATABASE_URL_UNPOOLED" : "DIRECT_URL", direct],
   ] as const)
     if (
       !u ||
@@ -68,17 +78,19 @@ export function environment(e: Env) {
     errors.push(
       "Match runtime and direct database branch, database and schema",
     );
-  if ((e.BETTER_AUTH_SECRET?.trim().length || 0) < 32)
-    errors.push(
-      "Set a dedicated random BETTER_AUTH_SECRET of at least 32 characters",
-    );
-  for (const key of [
-    "GOOGLE_CLIENT_ID",
-    "GOOGLE_CLIENT_SECRET",
-    "RESEND_API_KEY",
-    "EMAIL_FROM",
-  ])
-    if (!e[key]?.trim()) errors.push("Configure " + key);
+  if (!catalogOnly) {
+    if ((e.BETTER_AUTH_SECRET?.trim().length || 0) < 32)
+      errors.push(
+        "Set a dedicated random BETTER_AUTH_SECRET of at least 32 characters",
+      );
+    for (const key of [
+      "GOOGLE_CLIENT_ID",
+      "GOOGLE_CLIENT_SECRET",
+      "RESEND_API_KEY",
+      "EMAIL_FROM",
+    ])
+      if (!e[key]?.trim()) errors.push("Configure " + key);
+  }
   if (
     e.LOCAL_MAIL === "yes" ||
     e.ALLOW_LOCAL_SEED === "yes" ||
@@ -86,5 +98,5 @@ export function environment(e: Env) {
   )
     errors.push("Unset local mail, seed and QA flags");
   if (errors.length) throw Error("SAVEN configuration — " + errors.join(" · "));
-  return { hosted, site: origin!.origin };
+  return { hosted, catalogOnly, site: origin!.origin };
 }

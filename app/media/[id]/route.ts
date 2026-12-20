@@ -1,4 +1,4 @@
-import { db, visible } from "@/lib/db";
+import { catalogOnly, db, visible } from "@/lib/db";
 import { current } from "@/lib/auth";
 import { readMedia } from "@/lib/media";
 export async function GET(
@@ -23,13 +23,14 @@ export async function GET(
       where: { image: url, status: "PUBLISHED" },
       select: { slug: true },
     })) ||
-    (await db.listing.findFirst({
-      where: {
-        images: { has: url },
-        OR: [{ status: "APPROVED" }, ...(u ? [{ userId: u.id }] : [])],
-      },
-      select: { id: true },
-    }));
+    (!catalogOnly &&
+      (await db.listing.findFirst({
+        where: {
+          images: { has: url },
+          OR: [{ status: "APPROVED" }, ...(u ? [{ userId: u.id }] : [])],
+        },
+        select: { id: true },
+      })));
   if (!ok) return new Response(null, { status: 404 });
   const img = await readMedia(db, id);
   return img

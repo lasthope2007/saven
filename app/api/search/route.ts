@@ -1,4 +1,4 @@
-import { db, visible, publicSet } from "@/lib/db";
+import { catalogOnly, db, visible, publicSet } from "@/lib/db";
 import { normalizeQuery } from "@/lib/catalog";
 import { searchBucket, withinLimit } from "@/lib/write-limit";
 export async function GET(req: Request) {
@@ -49,11 +49,13 @@ export async function GET(req: Request) {
         },
         take: 2,
       }),
-      db.listing.findMany({
-        where: { status: "APPROVED", title: filter },
-        select: { title: true, id: true },
-        take: 2,
-      }),
+      catalogOnly
+        ? []
+        : db.listing.findMany({
+            where: { status: "APPROVED", title: filter },
+            select: { title: true, id: true },
+            take: 2,
+          }),
     ]);
   return Response.json([
     ...products.map((p) => ({

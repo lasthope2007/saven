@@ -28,7 +28,7 @@ const nav = [
   ["تحلیل و بررسی", "/articles", Newspaper],
   ["بیشتر", "/more", LayoutGrid],
 ] as const;
-const more = [
+const links = [
   ["سیستم‌های آماده", "/builds"],
   ["سیستم‌های کاربران", "/community"],
   ["تحلیل قیمت", "/prices"],
@@ -41,7 +41,16 @@ const cats = [
   ["لپ‌تاپ", "/products?category=laptop"],
   ["قطعات کامپیوتر", "/products?category=parts"],
 ];
-export function Header({ user, studio }: { user?: string; studio: boolean }) {
+export function Header({
+  user,
+  studio,
+  catalogOnly,
+}: {
+  user?: string;
+  studio: boolean;
+  catalogOnly: boolean;
+}) {
+  const more = links.filter(([, url]) => !catalogOnly || url !== "/community");
   const path = usePathname(),
     ref = useRef<HTMLElement>(null);
   const [open, set] = useState("");
@@ -125,22 +134,26 @@ export function Header({ user, studio }: { user?: string; studio: boolean }) {
           ))}
       </nav>
       <div className="account">
-        {studio && <Link href="/studio">استودیو</Link>}
-        <Link
-          className="round login"
-          aria-label={user ? "حساب کاربری" : "ورود / ثبت‌نام"}
-          href={user ? "/account" : "/login"}
-        >
-          <UserRound />
-          <span>{user || "ورود / ثبت‌نام"}</span>
-        </Link>
-        <Link
-          className="round fav"
-          aria-label="ذخیره‌شده‌ها"
-          href="/account#saved"
-        >
-          <Heart />
-        </Link>
+        {!catalogOnly && (
+          <>
+            {studio && <Link href="/studio">استودیو</Link>}
+            <Link
+              className="round login"
+              aria-label={user ? "حساب کاربری" : "ورود / ثبت‌نام"}
+              href={user ? "/account" : "/login"}
+            >
+              <UserRound />
+              <span>{user || "ورود / ثبت‌نام"}</span>
+            </Link>
+            <Link
+              className="round fav"
+              aria-label="ذخیره‌شده‌ها"
+              href="/account#saved"
+            >
+              <Heart />
+            </Link>
+          </>
+        )}
         <button
           className="round mode"
           aria-label="تغییر حالت روشن و تیره"

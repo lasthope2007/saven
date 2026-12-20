@@ -1,5 +1,5 @@
 import type { Product, Prisma } from "@prisma/client";
-import { db, visible, publicSet, setItems } from "./db";
+import { catalogOnly, db, visible, publicSet, setItems } from "./db";
 import type { Specs, Part } from "./rules";
 export const part = (
   p: Pick<
@@ -33,10 +33,15 @@ export async function searchOther(q: string) {
       include: setItems,
       take: 8,
     }),
-    db.listing.findMany({
-      where: { status: "APPROVED", OR: [{ title: filter }, { parts: filter }] },
-      take: 8,
-    }),
+    catalogOnly
+      ? []
+      : db.listing.findMany({
+          where: {
+            status: "APPROVED",
+            OR: [{ title: filter }, { parts: filter }],
+          },
+          take: 8,
+        }),
     db.category.findMany({ where: { name: filter }, take: 10 }),
     db.brand.findMany({ where: { name: filter }, take: 10 }),
   ]);

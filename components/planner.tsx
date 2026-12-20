@@ -18,6 +18,7 @@ import { price, totals } from "@/lib/money";
 import { comparison } from "@/lib/metrics";
 import { saveSet } from "@/lib/actions";
 type Props = {
+  catalogOnly: boolean;
   search: string;
   limited: boolean;
   empty: boolean;
@@ -35,6 +36,7 @@ const statuses = {
   unknown: "اطلاعات ناکافی",
 };
 export function Planner({
+  catalogOnly,
   search,
   limited,
   empty,
@@ -378,15 +380,23 @@ export function Planner({
         </>
       )}
       {validSelection(parts, kind) && (
-        <form action={saveSet} className="panel actions">
-          <input type="hidden" name="ids" value={ids} />
-          <input type="hidden" name="kind" value={kind} />
-          <input type="hidden" name="profile" value={build ? profile : ""} />
-          <label>
-            عنوان دلخواه
-            <input name="title" maxLength={90} />
-          </label>
-          <button className="primary">ذخیره در حساب</button>
+        <div className="panel actions">
+          {!catalogOnly && (
+            <form action={saveSet} className="actions">
+              <input type="hidden" name="ids" value={ids} />
+              <input type="hidden" name="kind" value={kind} />
+              <input
+                type="hidden"
+                name="profile"
+                value={build ? profile : ""}
+              />
+              <label>
+                عنوان دلخواه
+                <input name="title" maxLength={90} />
+              </label>
+              <button className="primary">ذخیره در حساب</button>
+            </form>
+          )}
           <button
             type="button"
             className="pill"
@@ -407,7 +417,7 @@ export function Planner({
             چاپ
           </button>
           <span role="status">{msg}</span>
-        </form>
+        </div>
       )}
     </>
   );

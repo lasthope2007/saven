@@ -4,7 +4,14 @@ import { ArrowLeft, Heart } from "lucide-react";
 import type { Product, Selection, Article } from "@prisma/client";
 import { date, price, totals } from "@/lib/money";
 import { saveProduct } from "@/lib/actions";
-import { db, setItems, publicSet, published, demoMode } from "@/lib/db";
+import {
+  catalogOnly,
+  db,
+  setItems,
+  publicSet,
+  published,
+  demoMode,
+} from "@/lib/db";
 import { current } from "@/lib/auth";
 import { featuredPair } from "@/lib/discovery";
 import { part } from "@/lib/catalog";
@@ -124,6 +131,7 @@ export function Demo({ data }: { data: Context }) {
   ) : null;
 }
 export function Save({ p, data }: { p: Product; data: Context }) {
+  if (catalogOnly) return null;
   const active = data.saved.includes(p.slug);
   return (
     <form action={saveProduct}>
@@ -263,7 +271,9 @@ export async function Editorial({ data }: { data: Context }) {
         include: { products: { where: published, take: 2 } },
         take: 30,
       }),
-      db.listing.findMany({ where: { status: "APPROVED" }, take: 2 }),
+      catalogOnly
+        ? []
+        : db.listing.findMany({ where: { status: "APPROVED" }, take: 2 }),
       db.product.findMany({
         where: { ...published, usd: { not: null } },
         orderBy: { updatedAt: "desc" },
@@ -353,25 +363,27 @@ export async function Editorial({ data }: { data: Context }) {
           <Empty />
         )}
       </section>
-      <section>
-        <Title href="/community">سیستم‌های کاربران</Title>
-        {lists.length ? (
-          lists.map((l) => (
-            <Link
-              className="panel row"
-              href={"/community?listing=" + l.id}
-              key={l.id}
-            >
-              {l.title}
-            </Link>
-          ))
-        ) : (
-          <Empty>
-            هنوز سیستمی منتشر نشده است.{" "}
-            <Link href="/account#listing">معرفی سیستم من</Link>
-          </Empty>
-        )}
-      </section>
+      {!catalogOnly && (
+        <section>
+          <Title href="/community">سیستم‌های کاربران</Title>
+          {lists.length ? (
+            lists.map((l) => (
+              <Link
+                className="panel row"
+                href={"/community?listing=" + l.id}
+                key={l.id}
+              >
+                {l.title}
+              </Link>
+            ))
+          ) : (
+            <Empty>
+              هنوز سیستمی منتشر نشده است.{" "}
+              <Link href="/account#listing">معرفی سیستم من</Link>
+            </Empty>
+          )}
+        </section>
+      )}
     </div>
   );
 }

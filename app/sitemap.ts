@@ -1,4 +1,4 @@
-import { site, db, published, preventIndexing } from "@/lib/db";
+import { catalogOnly, site, db, published, preventIndexing } from "@/lib/db";
 export const dynamic = "force-dynamic";
 export default async function sitemap() {
   if (await preventIndexing()) return [];
@@ -23,12 +23,11 @@ export default async function sitemap() {
       "compare",
       "builder",
       "builds",
-      "community",
+      ...(catalogOnly ? [] : ["community", "contact"]),
       "articles",
       "picks",
       "prices",
       "about",
-      "contact",
       "privacy",
       "terms",
     ].map((v) => ({ url: site + "/" + v })),
