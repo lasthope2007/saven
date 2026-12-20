@@ -31,7 +31,9 @@ jobs:
           pg_pass="$(openssl rand -hex 24)"
           printf '%s\n' "$pg_pass" > "$RUNNER_TEMP/qa-key"
           initdb -D "$RUNNER_TEMP/qa-db" -U savenqa --no-locale -E UTF8 -A scram-sha-256 --pwfile="$RUNNER_TEMP/qa-key"
-          pg_ctl -D "$RUNNER_TEMP/qa-db" -l "$RUNNER_TEMP/qa-pg.log" -o "-h 127.0.0.1 -p 15447" start
+          # The runner cannot rely on write access to the system PostgreSQL socket directory.
+          pg_ctl -D "$RUNNER_TEMP/qa-db" -l "$RUNNER_TEMP/qa-pg.log" -o "-h 127.0.0.1 -p 15447 -k '$RUNNER_TEMP/qa-db'" -w start
+          trap 'pg_ctl -D "$RUNNER_TEMP/qa-db" -m fast -w stop' EXIT
           base="postgresql://savenqa:$pg_pass@127.0.0.1:15447/postgres?schema="
           export DATABASE_URL="${base}saven_install_qa_1"
           export DIRECT_URL="$DATABASE_URL"
@@ -42,6 +44,8 @@ jobs:
           npm run build
           export SAVEN_QA=1 LOCAL_MAIL=yes ALLOW_LOCAL_SEED=yes
           npx prisma migrate deploy
+          npx prisma migrate status
+          npx prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code
           npx tsx tests/install.integration.ts
           export DATABASE_URL="${base}saven_qa"
           export DIRECT_URL="$DATABASE_URL"
