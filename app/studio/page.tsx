@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { SignOut } from "@/components/login";
+import { requireUser, studioOnly } from "@/lib/auth";
 import { db, param, type Query } from "@/lib/db";
 import { Page, Notice, Empty, Art } from "@/components/ui";
 import { Edit, Editor, Input, Select } from "@/components/editors";
@@ -420,6 +421,7 @@ export default async function Studio({
   }
   return (
     <Page title="SAVEN Studio">
+      {studioOnly && <SignOut />}
       <div className="actions">
         {allowed.map((k) => (
           <Link

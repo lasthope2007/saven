@@ -37,11 +37,13 @@ const modes: Record<string, string> = {
   reset: "تغییر رمز",
 };
 export function Login({
+  studioOnly = false,
   google,
   email,
   token,
   forgot,
 }: {
+  studioOnly?: boolean;
   google: boolean;
   email: boolean;
   token: string;
@@ -61,13 +63,14 @@ export function Login({
     show("");
     try {
       if (mode === "login") {
+        const destination = studioOnly ? "/studio" : "/account";
         await call("sign-in/email", {
           email,
           password,
-          callbackURL: "/account",
+          callbackURL: destination,
         });
         // A session change must also invalidate the shared account header.
-        location.replace(new URL("/account", location.origin));
+        location.replace(new URL(destination, location.origin));
       }
       if (mode === "signup") {
         await call("sign-up/email", {
@@ -95,7 +98,9 @@ export function Login({
       }
     } catch {
       show(
-        "درخواست انجام نشد. اطلاعات، تأیید ایمیل و اعتبار پیوند را بررسی کنید.",
+        studioOnly
+          ? "ورود انجام نشد. نام کاربری و رمز عبور را بررسی کنید."
+          : "درخواست انجام نشد. اطلاعات، تأیید ایمیل و اعتبار پیوند را بررسی کنید.",
       );
     } finally {
       wait(false);
@@ -105,18 +110,20 @@ export function Login({
     <div className="panel narrow">
       {email ? (
         <>
-          <div className="actions">
-            {["login", "signup", "forgot"].map((m) => (
-              <button
-                disabled={!ready}
-                key={m}
-                onClick={() => change(m)}
-                className={"pill " + (m === mode ? "selected" : "")}
-              >
-                {modes[m]}
-              </button>
-            ))}
-          </div>
+          {!studioOnly && (
+            <div className="actions">
+              {["login", "signup", "forgot"].map((m) => (
+                <button
+                  disabled={!ready}
+                  key={m}
+                  onClick={() => change(m)}
+                  className={"pill " + (m === mode ? "selected" : "")}
+                >
+                  {modes[m]}
+                </button>
+              ))}
+            </div>
+          )}
           <form key={mode} action={submit}>
             {mode === "signup" && (
               <label>
@@ -132,12 +139,12 @@ export function Login({
             )}
             {mode !== "reset" && (
               <label>
-                ایمیل
+                {studioOnly ? "نام کاربری" : "ایمیل"}
                 <input
                   type="email"
                   name="email"
                   dir="ltr"
-                  autoComplete="email"
+                  autoComplete={studioOnly ? "username" : "email"}
                   required
                 />
               </label>

@@ -8,6 +8,14 @@ function url(value?: string) {
     return null;
   }
 }
+// Production Studio access is independent of the public account system.
+export function studioEnabled(e: Env) {
+  return (
+    e.VERCEL === "1" &&
+    e.VERCEL_ENV === "production" &&
+    (e.BETTER_AUTH_SECRET?.trim().length ?? 0) >= 32
+  );
+}
 export function environment(e: Env) {
   const localBuild =
     e.SAVEN_ENV === "local" && !e.VERCEL && e.NODE_ENV === "production";

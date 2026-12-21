@@ -3,6 +3,8 @@ import { prismaAdapter } from "@better-auth/prisma-adapter";
 import { headers } from "next/headers";
 import { redirect, notFound } from "next/navigation";
 import { db, site, hosted, catalogOnly } from "./db";
+import { studioEnabled } from "./environment";
+export const studioOnly = studioEnabled(process.env);
 import { can, recentAdminSession } from "./rules";
 export const google = Boolean(
   process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
@@ -45,7 +47,7 @@ async function send(to: string, url: string, subject: string) {
   if (!result.ok) throw Error("Email unavailable");
 }
 function createAuth() {
-  if (catalogOnly) notFound();
+  if (catalogOnly && !studioOnly) notFound();
   if (!process.env.BETTER_AUTH_SECRET)
     throw Error("Configure BETTER_AUTH_SECRET");
   return betterAuth({
@@ -60,7 +62,9 @@ function createAuth() {
     secret: process.env.BETTER_AUTH_SECRET,
     database: prismaAdapter(db, { provider: "postgresql" }),
     emailAndPassword: {
+      disableSignUp: studioOnly,
       enabled:
+        studioOnly ||
         mail ||
         (process.env.NODE_ENV === "development" &&
           process.env.LOCAL_MAIL === "yes" &&
@@ -77,14 +81,15 @@ function createAuth() {
       sendVerificationEmail: async ({ user, url }) =>
         send(user.email, url, "تأیید ایمیل ساون"),
     },
-    socialProviders: google
-      ? {
-          google: {
-            clientId: process.env.GOOGLE_CLIENT_ID!,
-            clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-          },
-        }
-      : {},
+    socialProviders:
+      google && !studioOnly
+        ? {
+            google: {
+              clientId: process.env.GOOGLE_CLIENT_ID!,
+              clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+            },
+          }
+        : {},
     rateLimit: {
       enabled: true,
       storage: "database",
@@ -96,13 +101,20 @@ function createAuth() {
         "/request-password-reset": { window: 60, max: 3 },
       },
     },
-    session: { expiresIn: 7 * 86400, updateAge: 86400 },
+    session: studioOnly
+      ? { expiresIn: 30 * 60, disableSessionRefresh: true }
+      : { expiresIn: 7 * 86400, updateAge: 86400 },
     databaseHooks: {
       session: {
         create: {
           before: async (row) => {
             const u = await db.user.findUnique({ where: { id: row.userId } });
-            if (!u || u.suspended) return false;
+            if (
+              !u ||
+              u.suspended ||
+              (studioOnly && (!u.emailVerified || u.role !== "SUPER_ADMIN"))
+            )
+              return false;
           },
           after: async (row) => {
             const u = await db.user.findUnique({ where: { id: row.userId } });
@@ -119,19 +131,25 @@ function createAuth() {
 let instance: ReturnType<typeof createAuth>;
 export const auth = () => (instance ??= createAuth());
 export async function current() {
-  if (catalogOnly) return null;
+  if (catalogOnly && !studioOnly) return null;
   if (!process.env.BETTER_AUTH_SECRET || !process.env.DATABASE_URL) return null;
   const s = await auth().api.getSession({ headers: await headers() });
-  if (!s) return null;
+  if (!s || (studioOnly && !recentAdminSession(s.session.createdAt)))
+    return null;
   return db.user.findFirst({
-    where: { id: s.user.id, emailVerified: true, suspended: false },
+    where: {
+      id: s.user.id,
+      emailVerified: true,
+      suspended: false,
+      ...(studioOnly ? { role: "SUPER_ADMIN" as const } : {}),
+    },
   });
 }
 export async function requireUser(
   level: "user" | "moderate" | "admin" = "user",
   fresh = false,
 ) {
-  if (catalogOnly) notFound();
+  if (catalogOnly && (!studioOnly || level === "user")) notFound();
   const u = await current();
   if (!u) redirect("/login");
   if (!can(u.role, level)) redirect("/account?notice=denied");
@@ -142,7 +160,7 @@ export async function requireUser(
       active.user.id !== u.id ||
       !recentAdminSession(active.session.createdAt)
     )
-      redirect("/account?notice=reauth");
+      redirect(studioOnly ? "/login" : "/account?notice=reauth");
   }
   return u;
 }
