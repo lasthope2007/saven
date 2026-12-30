@@ -23,9 +23,9 @@ export function SampleCards({ category = "", limit = 0 }: { category?: string; l
 
 export function SampleHome() {
   return (
-    <section className="featured">
+    <section aria-labelledby="sample-products-title">
       <div className="section-title">
-        <h2>محصولات منتخب نمونه</h2>
+        <h2 id="sample-products-title">محصولات منتخب نمونه</h2>
         <Link className="pill" href="/samples">مشاهده همه محصولات نمونه</Link>
       </div>
       <p>با نمونه‌های گوشی، لپ‌تاپ و قطعات آشنا شوید. قیمت‌ها فرضی و فقط به دلار آمریکا هستند.</p>
