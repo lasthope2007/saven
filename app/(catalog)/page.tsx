@@ -10,6 +10,7 @@ import {
   Monitor,
 } from "lucide-react";
 import { Title, Editorial, context, Card, Demo, Empty } from "@/components/ui";
+import { SampleHome } from "@/components/sample-catalog";
 import { Slider } from "@/components/slider";
 import { SearchBox } from "@/components/search";
 import { db, publicPick } from "@/lib/db";
@@ -64,12 +65,13 @@ export default async function Home() {
           <SearchBox />
         </div>
       </section>
+      <SampleHome />
       <div className="categories shortcuts">
         {cats.map(([id, label, caption, img]) => (
           <Link
             className="glass"
             key={id}
-            href={"/products" + (id ? "?category=" + id : "")}
+            href={"/samples" + (id ? "?category=" + id : "")}
           >
             {img ? (
               <Image
@@ -109,7 +111,7 @@ export default async function Home() {
           ))}
         </div>
       </section>
-      <section className="featured">
+      {picks.length > 0 && <section className="featured">
         <div className="whale">
           <Title>منتخب‌های SAVEN</Title>
           <p>بهترین انتخاب‌ها در بازه‌های قیمتی مختلف</p>
@@ -133,8 +135,22 @@ export default async function Home() {
             پس از انتشار پیشنهادها در استودیو، اینجا نمایش داده می‌شوند.
           </Empty>
         )}
-      </section>
-      <Editorial data={data} />
+      </section>}
+      {picks.length > 0 ? <Editorial data={data} /> : (
+        <section className="features">
+          <Title>راهنمای انتخاب</Title>
+          <div className="split">
+            <Link className="panel" href="/samples?category=laptop">
+              <h3>برای لپ‌تاپ از کجا شروع کنیم؟</h3>
+              <p>نوع کاربری، مقدار رم و وزن را در کنار بودجه دلاری مقایسه کنید.</p>
+            </Link>
+            <Link className="panel" href="/samples?category=parts">
+              <h3>انتخاب قطعات کامپیوتر</h3>
+              <p>پیش از انتخاب پردازنده و مادربرد، سوکت و نسل حافظه را بررسی کنید.</p>
+            </Link>
+          </div>
+        </section>
+      )}
     </>
   );
 }
